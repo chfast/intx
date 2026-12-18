@@ -171,14 +171,6 @@ constexpr result_with_carry<uint64_t> addc(uint64_t x, uint64_t y, bool carry = 
         static_assert(sizeof(s) == sizeof(uint64_t));
         return {s, static_cast<bool>(carryout)};
     }
-#elif __has_builtin(__builtin_ia32_addcarryx_u64)
-    if (!std::is_constant_evaluated())
-    {
-        unsigned long long s = 0;  // NOLINT(google-runtime-int)
-        static_assert(sizeof(s) == sizeof(uint64_t));
-        const auto carryout = __builtin_ia32_addcarryx_u64(carry, x, y, &s);
-        return {s, static_cast<bool>(carryout)};
-    }
 #endif
 
     const auto s = x + y;
@@ -198,14 +190,6 @@ constexpr result_with_carry<uint64_t> subc(uint64_t x, uint64_t y, bool carry = 
         unsigned long long carryout = 0;  // NOLINT(google-runtime-int)
         const auto d = __builtin_subcll(x, y, carry, &carryout);
         static_assert(sizeof(d) == sizeof(uint64_t));
-        return {d, static_cast<bool>(carryout)};
-    }
-#elif __has_builtin(__builtin_ia32_sbb_u64)
-    if (!std::is_constant_evaluated())
-    {
-        unsigned long long d = 0;  // NOLINT(google-runtime-int)
-        static_assert(sizeof(d) == sizeof(uint64_t));
-        const auto carryout = __builtin_ia32_sbb_u64(carry, x, y, &d);
         return {d, static_cast<bool>(carryout)};
     }
 #endif
