@@ -5,6 +5,21 @@ Documentation of all notable changes to the **intx** project.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+## [0.16.1] — unreleased
+
+### Changed
+
+- Document the specifications of the functions whose RV64 machine code is formally verified in
+  Lean.
+  [#495](https://github.com/chfast/intx/pull/495)
+
+### Fixed
+
+- With GCC 12 and 13, compute the 64-bit `addc()` and `subc()` with the portable code instead of
+  the x86 carry builtins, which keep the carry chains in memory and made long carry chains up to
+  6 times slower.
+  [#496](https://github.com/chfast/intx/pull/496)
+
 ## [0.16.0] — 2026-11-23
 
 ### Added
@@ -420,6 +435,7 @@ and this project adheres to [Semantic Versioning].
   [#99](https://github.com/chfast/intx/pull/99)
 
 
+[0.16.1]: https://github.com/chfast/intx/compare/v0.16.0..main
 [0.16.0]: https://github.com/chfast/intx/releases/v0.16.0
 [0.15.0]: https://github.com/chfast/intx/releases/v0.15.0
 [0.14.0]: https://github.com/chfast/intx/releases/v0.14.0
