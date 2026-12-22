@@ -689,12 +689,18 @@ constexpr void shl(
     INTX_REQUIRE(!x.empty());
     INTX_REQUIRE(r.size() == x.size() || r.size() == x.size() + 1);
     INTX_REQUIRE(shift < 64);
+    // From the lowest word up: the other way slows a following multiplication of r on Apple M4.
     const auto n = x.size();
+    auto lo = x[0];
+    r[0] = lo << shift;
+    for (size_t i = 1; i != n; ++i)
+    {
+        const auto hi = x[i];
+        r[i] = fshl(hi, lo, shift);
+        lo = hi;
+    }
     if (r.size() > n)
-        r[n] = fshl(0, x[n - 1], shift);
-    for (size_t i = n - 1; i != 0; --i)
-        r[i] = fshl(x[i], x[i - 1], shift);
-    r[0] = x[0] << shift;
+        r[n] = fshl(0, lo, shift);
 }
 
 /// Right-shifts a little-endian word array x by shift bits and stores the result in r
