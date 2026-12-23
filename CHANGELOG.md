@@ -5,7 +5,7 @@ Documentation of all notable changes to the **intx** project.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
-## [0.16.1] — unreleased
+## [0.16.1] — 2026-12-23
 
 ### Changed
 
@@ -441,7 +441,7 @@ and this project adheres to [Semantic Versioning].
   [#99](https://github.com/chfast/intx/pull/99)
 
 
-[0.16.1]: https://github.com/chfast/intx/compare/v0.16.0..main
+[0.16.1]: https://github.com/chfast/intx/releases/v0.16.1
 [0.16.0]: https://github.com/chfast/intx/releases/v0.16.0
 [0.15.0]: https://github.com/chfast/intx/releases/v0.15.0
 [0.14.0]: https://github.com/chfast/intx/releases/v0.14.0
