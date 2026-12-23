@@ -20,12 +20,12 @@
   {
     "name": "addc(uint64_t, uint64_t, bool)",
     "pattern": "^constexpr result_with_carry<uint64_t> addc\\(uint64_t x, uint64_t y",
-    "sha256": "bd71d901f557f5741ced81f2b93d833e28cc5660f2f8acb562c4cbe34dc58cfa"
+    "sha256": "0c7d5af5a0e86384554d130167e2f297516a71e48936f630684574c58ae71f7c"
   },
   {
     "name": "subc(uint64_t, uint64_t, bool)",
     "pattern": "^constexpr result_with_carry<uint64_t> subc\\(uint64_t x, uint64_t y",
-    "sha256": "1c523214c4a806ecac7359f005312a8769e9f4939bfae9b93096ac3ed893d022"
+    "sha256": "042e8c1bcc0a58d97870414a5015651b16cb89d6d59b9cc3f2ceffcc3f59d81d"
   },
   {
     "name": "subc(const uint<N>&, const uint<N>&, bool)",
@@ -75,12 +75,12 @@
   {
     "name": "shl()",
     "pattern": "^constexpr void shl\\(",
-    "sha256": "5f6a467b68e312889fde35aa7dd9e81f2c75832b3d251ada17c334ff51034eb9"
+    "sha256": "b2b304b5127dce56234e90a11f734be482b64eafbd995baa5059b97669047e46"
   },
   {
     "name": "shr()",
     "pattern": "^constexpr void shr\\(",
-    "sha256": "8321bdfc4d1f7e05b130b5fae7dfccaf575b74f0220721238e9033c01eb3c19a"
+    "sha256": "ce746aab79a918d2ce3647631de069c326a394ccfba1257cf3498a2d2d278e2a"
   },
   {
     "name": "uint<N>::uint(const uint<M>&)",
