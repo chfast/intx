@@ -29,17 +29,17 @@ set_option maxRecDepth 100000
 theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spec := by
   apply runsI_of_reach hdec
   intro base ret hb hr _ _ hw x m hx1 hbufs hhold hpre
-  rw [show mulmod_256_image_dataOff = 6016 from rfl] at hw hhold hbufs ⊢
+  rw [show mulmod_256_image_dataOff = 6296 from rfl] at hw hhold hbufs ⊢
   rw [show mulmod_256_image_data.length = 256 from rfl] at hw hbufs ⊢
   have hb3 : base &&& 3 = 0 := by
     have := congrArg (· &&& 3#64) hb
     simpa [BitVec.and_assoc] using this
   have hx : x.get 1#5 = ret := by rw [← Regs.eq_get x (by decide)]; exact hx1
-  have hst := buf_outside (x 2#5 - 432#64) base 54 6016 (8 * 256) (by norm_num)
+  have hst := buf_outside (x 2#5 - 464#64) base 58 6296 (8 * 256) (by norm_num)
     (hbufs _ (List.mem_append_right _ (mem_bufWords_zero (by norm_num))))
     (hbufs _ (List.mem_append_right _ (mem_bufWords (by norm_num))))
     (by simp only [mulmod_256.pre, Buf] at hpre; exact hpre.2.2.2.2.2.2.2.1.2) (by norm_num)
-  have hTr := buf_outside (x 10#5) base 4 6016 (8 * 256) (by norm_num)
+  have hTr := buf_outside (x 10#5) base 4 6296 (8 * 256) (by norm_num)
     (hbufs _ (List.mem_append_left _ (List.mem_append_right _ (mem_bufWords_zero (by norm_num)))))
     (hbufs _ (List.mem_append_left _ (List.mem_append_right _ (mem_bufWords (by norm_num)))))
     (by simp only [mulmod_256.pre, Buf] at hpre; exact hpre.1.2) (by norm_num)
@@ -48,7 +48,7 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
   simp (disch := decide) only [Regs.eq_get x] at hpre hst hTr
   obtain ⟨⟨hra, hrn⟩, ⟨hxa, hxn⟩, ⟨hya, hyn⟩, ⟨hma, hmn⟩, hdrx, hdry, hdrm, ⟨hsa, hsn⟩, hdsx,
     hdsy, hdsm, hdsr⟩ := hpre
-  have hT : (base + BitVec.ofNat 64 6016).toNat = base.toNat + 6016 := by
+  have hT : (base + BitVec.ofNat 64 6296).toNat = base.toNat + 6296 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   simp only [mulmod_256.bufs]
   simp (disch := decide) only [Regs.eq_get x]
@@ -70,7 +70,7 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
     rw [← hM, words_memStore_of_disjoint _ _ _ _ _ (by omega) (by bv_omega),
       words_memStore_of_disjoint _ _ _ _ _ (by omega) (by bv_omega),
       words_memStore_of_disjoint _ _ _ _ _ (by omega) (by bv_omega)]
-  have hmM : UnchangedExcept2 m M (x.get 10#5) 32 (x.get 2#5 - 432#64) 432 := by
+  have hmM : UnchangedExcept2 m M (x.get 10#5) 32 (x.get 2#5 - 464#64) 464 := by
     rw [← hM]
     simp (disch := first | bv_omega | fail) only [unchangedExcept2_memStore]
     exact unchangedExcept2_refl _ _ _ _ _
@@ -92,11 +92,11 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
     rcases ha with ((h | h) | h) | h
     · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))
     · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
-    · rw [show x.get 2#5 + 18446744073709551432#64 = x.get 2#5 - 432#64 +
-        BitVec.ofNat 64 (8 * 31) by bv_omega] at h
+    · rw [show x.get 2#5 + 18446744073709551432#64 = x.get 2#5 - 464#64 +
+        BitVec.ofNat 64 (8 * 35) by bv_omega] at h
       exact Or.inl (Or.inr (mem_bufWords_of_offset (by norm_num) h))
-    · rw [show x.get 2#5 + 18446744073709551424#64 - 160#64 = x.get 2#5 - 432#64 +
-        BitVec.ofNat 64 (8 * 10) by bv_omega] at h
+    · rw [show x.get 2#5 + 18446744073709551424#64 - 160#64 = x.get 2#5 - 464#64 +
+        BitVec.ofNat 64 (8 * 14) by bv_omega] at h
       exact Or.inl (Or.inr (mem_bufWords_of_offset (by norm_num) h))
   intro x3 m3 hpost
   obtain ⟨hprod, hunc3, hsaved3⟩ := hpost
@@ -113,11 +113,11 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
     rw [get_of_calleeSaved hsaved3 (by decide)]
     simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
   -- The memory after `umul()`: changed only in the frame.
-  have hm3 : UnchangedExcept2 m m3 (x.get 10#5) 32 (x.get 2#5 - 432#64) 432 :=
+  have hm3 : UnchangedExcept2 m m3 (x.get 10#5) 32 (x.get 2#5 - 464#64) 464 :=
     fun k ha hb => (hunc3 k (by bv_omega) (by bv_omega)).trans (hmM k ha hb)
   have hwm3 : words m3 (x.get 13#5) 4 = words m (x.get 13#5) 4 :=
     words_of_unchangedExcept2 hm3 4 _ (by omega) (by omega) (by omega)
-  have hhold3 : HoldsData m3 (base + BitVec.ofNat 64 6016) mulmod_256_image_data :=
+  have hhold3 : HoldsData m3 (base + BitVec.ofNat 64 6296) mulmod_256_image_data :=
     holdsData_of_unchangedExcept2 hm3 _ _
       (by rw [hT, show mulmod_256_image_data.length = 256 from rfl]; omega)
       (by rw [hT, show mulmod_256_image_data.length = 256 from rfl]; omega)
@@ -128,10 +128,10 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte, BitVec.reduceSignExtend]
   rw [show pcAt base 12 + 708#64 = pcAt base 189 by simp only [pcAt]; bv_omega,
     update_aligned (pcAt_aligned hb3 189)]
-  have hsp : x.get 2#5 + 18446744073709551424#64 - 240#64 = x.get 2#5 - 432#64 := by bv_omega
+  have hsp : x.get 2#5 + 18446744073709551424#64 - 272#64 = x.get 2#5 - 464#64 := by bv_omega
   refine Reach.call_sub (r := 14) mulmod_256_image_udivrem_512_256_in (by decide)
     (udivrem_512_256.reach 0x1#20 0xe14#12 0x1#20 0xa4c#12 0x0#20 0x60c#12 0x0#20 0x2f8#12
-      (pcAt base mulmod_256_image_udivrem_512_256_offset) (base + 6016#64) _ _ ?_ ?_ ?_ ?_ ?_ ?_
+      (pcAt base mulmod_256_image_udivrem_512_256_offset) (base + 6296#64) _ _ ?_ ?_ ?_ ?_ ?_ ?_
       ?_ ?_ ?_ hhold3 ?_) ?_ ?_ ?_
   all_goals try (simp only [mulmod_256_image_udivrem_512_256_offset, pcAt, BitVec.reduceAppend,
       BitVec.reduceSignExtend]; bv_omega)
@@ -155,12 +155,12 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
     rw [hsp] at ha
     simp only [List.mem_append] at ha ⊢
     rcases ha with ((((h | h) | h) | h) | h)
-    · rw [show x.get 2#5 + 18446744073709551432#64 = x.get 2#5 - 432#64 +
-        BitVec.ofNat 64 (8 * 31) by bv_omega] at h
+    · rw [show x.get 2#5 + 18446744073709551432#64 = x.get 2#5 - 464#64 +
+        BitVec.ofNat 64 (8 * 35) by bv_omega] at h
       exact Or.inl (Or.inr (mem_bufWords_of_offset (by norm_num) h))
     · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-    · rw [show x.get 2#5 + 18446744073709551496#64 = x.get 2#5 - 432#64 +
-        BitVec.ofNat 64 (8 * 39) by bv_omega] at h
+    · rw [show x.get 2#5 + 18446744073709551496#64 = x.get 2#5 - 464#64 +
+        BitVec.ofNat 64 (8 * 43) by bv_omega] at h
       exact Or.inl (Or.inr (mem_bufWords_of_offset (by norm_num) h))
     · exact Or.inl (Or.inr (mem_bufWords_of_le (by norm_num) h))
     · exact Or.inr h
@@ -175,8 +175,8 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
       rw [get_of_calleeSaved hsaved5 (by decide)]
       simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
     -- The saved registers in the frame of 192 bytes, outside the frames of the callees.
-    have hsv : ∀ c : BitVec 64, (x.get 2#5 - 432#64).toNat + 408 ≤ (x.get 2#5 + c).toNat →
-        (x.get 2#5 + c).toNat + 8 ≤ (x.get 2#5 - 432#64).toNat + 432 →
+    have hsv : ∀ c : BitVec 64, (x.get 2#5 - 464#64).toNat + 440 ≤ (x.get 2#5 + c).toNat →
+        (x.get 2#5 + c).toNat + 8 ≤ (x.get 2#5 - 464#64).toNat + 464 →
         memWord m5 (x.get 2#5 + c).toNat = memWord M (x.get 2#5 + c).toNat := fun c h1 h2 => by
       rw [memWord_of_unchangedExcept2 hunc5 _ (by bv_omega) (by bv_omega),
         memWord_of_unchangedExcept2 hunc3 _ (by bv_omega) (by bv_omega)]
@@ -220,16 +220,16 @@ theorem mulmod_256.proof_of_decodes (hdec : mulmod_256.decodes) : mulmod_256.spe
            simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
            rw [Regs.eq_get x (by decide)])
 
-/-- The registers of the nonvacuous instance: x, y, the modulus, the result and the frame of 432
+/-- The registers of the nonvacuous instance: x, y, the modulus, the result and the frame of 464
 bytes above the data. -/
 theorem mulmod_256.nonvacuous :
     NonVacuousI mulmod_256_image_code mulmod_256_image_data mulmod_256_image_dataOff
       mulmod_256.bufs mulmod_256.pre :=
   nonVacuousI_of (fun i => if i = 10#5 then 0x80000C60#64 else if i = 11#5 then 0x80000C00#64
       else if i = 12#5 then 0x80000C20#64 else if i = 13#5 then 0x80000C40#64
-      else if i = 2#5 then 0x80000E30#64 else 0)
+      else if i = 2#5 then 0x80000E50#64 else 0)
     (by decide) (by decide) (by decide) (by decide)
-    (by rw [show mulmod_256_image_dataOff = 6016 from rfl,
+    (by rw [show mulmod_256_image_dataOff = 6296 from rfl,
           show mulmod_256_image_data.length = 256 from rfl]
         simp only [mulmod_256.bufs, ↓reduceIte, BitVec.reduceEq, BitVec.reduceSub, bufWords,
           List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,

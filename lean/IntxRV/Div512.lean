@@ -3,7 +3,7 @@ import IntxRV.Gen.Api.udivrem_512_256
 /-!
 # The paths of `udivrem<512, 256>()`
 
-The frame of 160 bytes with ra and s0 to s5 (`U512Frame`), the epilogue (`u512_epi`), the call of
+The frame of 48 bytes with ra and s0 to s4 (`U512Frame`), the epilogue (`u512_epi`), the call of
 `memset()` that zeroes the result (`u512_memset`), and the paths for u < v (`u512_ult`) and v = 0
 (`u512_vzero`). See `IntxRV/Api/udivrem_512_256.lean`.
 -/
@@ -40,25 +40,24 @@ variable {hi0 hi1 hi2 hi3 : BitVec 20} {lo0 lo1 lo2 lo3 : BitVec 12}
 set_option hygiene false in
 local notation "P512" => udivrem_512_256_progAt hi0 lo0 hi1 lo1 hi2 lo2 hi3 lo3
 
-/-- The addresses of the words of `udivrem<512, 256>()`: u, v, the result, the frame of 240 bytes
+/-- The addresses of the words of `udivrem<512, 256>()`: u, v, the result, the frame of 272 bytes
 with the frames of the callees and `D`. -/
 abbrev u512Bufs (x : Regs) (D : List (BitVec 64)) : List (BitVec 64) :=
   bufWords (x.get 11#5) 8 ++ bufWords (x.get 12#5) 4 ++ bufWords (x.get 10#5) 12 ++
-    bufWords (x.get 2#5 - 240#64) 30 ++ D
+    bufWords (x.get 2#5 - 272#64) 34 ++ D
 
-/-- The frame of `udivrem<512, 256>()` after its prologue: sp 160 bytes lower, ra and s0 to s5
-saved, and the memory outside the result and the frame of 240 bytes unchanged. -/
+/-- The frame of `udivrem<512, 256>()` after its prologue: sp 48 bytes lower, ra and s0 to s4
+saved, and the memory outside the result and the frame of 272 bytes unchanged. -/
 def U512Frame (x : Regs) (m : Mem) (x' : Regs) (m' : Mem) : Prop :=
-  x'.get 2#5 = x.get 2#5 + 18446744073709551456#64 ∧
+  x'.get 2#5 = x.get 2#5 + 18446744073709551568#64 ∧
   memWord m' (x.get 2#5 + 18446744073709551608#64).toNat = x.get 1#5 ∧
   memWord m' (x.get 2#5 + 18446744073709551600#64).toNat = x.get 8#5 ∧
   memWord m' (x.get 2#5 + 18446744073709551592#64).toNat = x.get 9#5 ∧
   memWord m' (x.get 2#5 + 18446744073709551584#64).toNat = x.get 18#5 ∧
   memWord m' (x.get 2#5 + 18446744073709551576#64).toNat = x.get 19#5 ∧
   memWord m' (x.get 2#5 + 18446744073709551568#64).toNat = x.get 20#5 ∧
-  memWord m' (x.get 2#5 + 18446744073709551560#64).toNat = x.get 21#5 ∧
-  UnchangedExcept2 m m' (x.get 10#5) 96 (x.get 2#5 - 240#64) 240 ∧
-  ∀ r ∈ calleeSaved, r ∉ [2#5, 8#5, 9#5, 18#5, 19#5, 20#5, 21#5] → x'.get r = x.get r
+  UnchangedExcept2 m m' (x.get 10#5) 96 (x.get 2#5 - 272#64) 272 ∧
+  ∀ r ∈ calleeSaved, r ∉ [2#5, 8#5, 9#5, 18#5, 19#5, 20#5] → x'.get r = x.get r
 
 set_option hygiene false in
 /-- The callee-saved registers that the frame keeps, through the sets of the other registers. -/
@@ -79,26 +78,25 @@ macro "u512_cs'" h:ident : tactic => `(tactic| (
     rfl | rfl <;> simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte,
       List.mem_cons, List.not_mem_nil, or_false, not_true_eq_false, not_false_eq_true] at hn ⊢))
 
-/-- The end of `udivrem<512, 256>()` at 327: the restore of ra and s0 to s5 and the return, with
+/-- The end of `udivrem<512, 256>()` at 131: the restore of ra and s0 to s4 and the return, with
 the result stored. -/
 theorem u512_epi {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
     (hr : x.get 1#5 &&& 3 = 0) (x4 : Regs) (m4 : Mem) (hF : U512Frame x m x4 m4)
     (hq : words m4 (x.get 10#5) 8 = words m (x.get 11#5) 8 / words m (x.get 12#5) 4)
     (hrem : words m4 (x.get 10#5 + 64#64) 4 = if words m (x.get 12#5) 4 = 0 then 0
       else words m (x.get 11#5) 8 % words m (x.get 12#5) 4) :
-    Reach (u512Bufs x D) P512 base (pcAt base 327) x4 m4 (x.get 1#5)
+    Reach (u512Bufs x D) P512 base (pcAt base 131) x4 m4 (x.get 1#5)
       (udivrem_512_256.post x m) := by
-  obtain ⟨hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hfs5, hunF, hcsF⟩ := hF
+  obtain ⟨hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hunF, hcsF⟩ := hF
   rw [← regs_set_of_get' (by decide) hsp]
   rv_exec
-  rename_i wra hwra ws0 hws0 ws1 hws1 ws2 hws2 ws3 hws3 ws4 hws4 ws5 hws5
+  rename_i wra hwra ws0 hws0 ws1 hws1 ws2 hws2 ws3 hws3 ws4 hws4
   rw [hfra] at hwra
   rw [hfs0] at hws0
   rw [hfs1] at hws1
   rw [hfs2] at hws2
   rw [hfs3] at hws3
   rw [hfs4] at hws4
-  rw [hfs5] at hws5
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte, BitVec.reduceSignExtend,
     BitVec.add_zero]
   rw [hwra.eq, update_aligned hr]
@@ -116,29 +114,28 @@ theorem u512_epi {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
        exact hcsF _ (by decide) (by decide))
     | (rw [Regs.eq_get x (by decide)]
        first
-         | exact hws0 | exact hws1 | exact hws2 | exact hws3 | exact hws4 | exact hws5)
+         | exact hws0 | exact hws1 | exact hws2 | exact hws3 | exact hws4)
 
 /-- The frame after a change of the memory only in the result and below the saved registers. -/
 theorem U512Frame.mem {x : Regs} {m : Mem} {x' : Regs} {m1 m2 : Mem} (hF : U512Frame x m x' m1)
     (hpre : udivrem_512_256.pre x m)
-    (h : UnchangedExcept2 m1 m2 (x.get 10#5) 96 (x.get 2#5 - 240#64) 184) :
+    (h : UnchangedExcept2 m1 m2 (x.get 10#5) 96 (x.get 2#5 - 272#64) 224) :
     U512Frame x m x' m2 := by
   simp only [udivrem_512_256.pre, Buf, Disjoint] at hpre
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, -, -, -, -, ⟨hsa, hsn⟩, -, -, hdsr⟩ := hpre
-  obtain ⟨hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hfs5, hunF, hcsF⟩ := hF
-  have hw : ∀ c : BitVec 64, (x.get 2#5 - 240#64).toNat + 184 ≤ (x.get 2#5 + c).toNat →
-      (x.get 2#5 + c).toNat + 8 ≤ (x.get 2#5 - 240#64).toNat + 240 →
+  obtain ⟨hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hunF, hcsF⟩ := hF
+  have hw : ∀ c : BitVec 64, (x.get 2#5 - 272#64).toNat + 224 ≤ (x.get 2#5 + c).toNat →
+      (x.get 2#5 + c).toNat + 8 ≤ (x.get 2#5 - 272#64).toNat + 272 →
       memWord m2 (x.get 2#5 + c).toNat = memWord m1 (x.get 2#5 + c).toNat := fun c h1 h2 =>
     memWord_of_unchangedExcept2 h _ (by omega) (by omega)
-  refine ⟨hsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hcsF⟩
+  refine ⟨hsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hcsF⟩
   · rw [hw 18446744073709551608#64 (by bv_omega) (by bv_omega)]; exact hfra
   · rw [hw 18446744073709551600#64 (by bv_omega) (by bv_omega)]; exact hfs0
   · rw [hw 18446744073709551592#64 (by bv_omega) (by bv_omega)]; exact hfs1
   · rw [hw 18446744073709551584#64 (by bv_omega) (by bv_omega)]; exact hfs2
   · rw [hw 18446744073709551576#64 (by bv_omega) (by bv_omega)]; exact hfs3
   · rw [hw 18446744073709551568#64 (by bv_omega) (by bv_omega)]; exact hfs4
-  · rw [hw 18446744073709551560#64 (by bv_omega) (by bv_omega)]; exact hfs5
   intro k hka hkb
   rw [h k hka (by omega)]; exact hunF k hka hkb
 
@@ -146,10 +143,10 @@ theorem U512Frame.mem {x : Regs} {m : Mem} {x' : Regs} {m1 m2 : Mem} (hF : U512F
 the frame keeps. -/
 theorem U512Frame.regs {x : Regs} {m : Mem} {x' x'' : Regs} {m' : Mem} (hF : U512Frame x m x' m')
     (h2 : x''.get 2#5 = x'.get 2#5)
-    (hcs : ∀ r ∈ calleeSaved, r ∉ [2#5, 8#5, 9#5, 18#5, 19#5, 20#5, 21#5] → x''.get r = x'.get r) :
+    (hcs : ∀ r ∈ calleeSaved, r ∉ [2#5, 8#5, 9#5, 18#5, 19#5, 20#5] → x''.get r = x'.get r) :
     U512Frame x m x'' m' := by
-  obtain ⟨hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hfs5, hunF, hcsF⟩ := hF
-  exact ⟨h2.trans hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hfs5, hunF,
+  obtain ⟨hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hunF, hcsF⟩ := hF
+  exact ⟨h2.trans hsp, hfra, hfs0, hfs1, hfs2, hfs3, hfs4, hunF,
     fun r hr hn => (hcs r hr hn).trans (hcsF r hr hn)⟩
 
 /-- A word of u in the memory of the frame. -/
@@ -159,7 +156,7 @@ theorem U512Frame.memWord_u {x : Regs} {m : Mem} {x' : Regs} {m' : Mem} (hF : U5
   simp only [udivrem_512_256.pre, Buf, Disjoint] at hpre
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, ⟨hua, hun⟩, -, hdru, -, ⟨hsa, hsn⟩, hdsu, -, -⟩ := hpre
-  exact memWord_of_unchangedExcept2 hF.2.2.2.2.2.2.2.2.1 _ (by bv_omega) (by bv_omega)
+  exact memWord_of_unchangedExcept2 hF.2.2.2.2.2.2.2.1 _ (by bv_omega) (by bv_omega)
 
 /-- A word of v in the memory of the frame. -/
 theorem U512Frame.memWord_v {x : Regs} {m : Mem} {x' : Regs} {m' : Mem} (hF : U512Frame x m x' m')
@@ -168,7 +165,7 @@ theorem U512Frame.memWord_v {x : Regs} {m : Mem} {x' : Regs} {m' : Mem} (hF : U5
   simp only [udivrem_512_256.pre, Buf, Disjoint] at hpre
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, -, ⟨hva, hvn⟩, -, hdrv, ⟨hsa, hsn⟩, -, hdsv, -⟩ := hpre
-  exact memWord_of_unchangedExcept2 hF.2.2.2.2.2.2.2.2.1 _ (by bv_omega) (by bv_omega)
+  exact memWord_of_unchangedExcept2 hF.2.2.2.2.2.2.2.1 _ (by bv_omega) (by bv_omega)
 
 /-- The call of `memset()` that zeroes the 96 bytes of the result, with the return at `r`. -/
 theorem u512_memset {D : List (BitVec 64)} {Q : Regs → Mem → Prop} (base : BitVec 64) (x : Regs)
@@ -178,13 +175,13 @@ theorem u512_memset {D : List (BitVec 64)} {Q : Regs → Mem → Prop} (base : B
     (hcont : ∀ x'' m'', m'' = memFill m' (x.get 10#5).toNat 0#8 96 → x''.get 10#5 = x.get 10#5 →
       (∀ i ∈ calleeSaved, x'' i = x' i) →
       Reach (u512Bufs x D) P512 base (pcAt base r) x'' m'' (x.get 1#5) Q) :
-    Reach (u512Bufs x D) P512 base (pcAt base 1308) x' m' (x.get 1#5) Q := by
+    Reach (u512Bufs x D) P512 base (pcAt base 1378) x' m' (x.get 1#5) Q := by
   simp only [udivrem_512_256.pre, Buf, Disjoint] at hpre
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, -⟩ := hpre
   refine Reach.call_sub (r := r) udivrem_512_256_progAt_memset_in
     (by rw [udivrem_512_256_progAt_length]; decide)
-    (memset.reach (A := bufWords (x.get 10#5) 12) (pcAt base 1308) x' m' ?_ ?_ ?_) h1 ?_ ?_
+    (memset.reach (A := bufWords (x.get 10#5) 12) (pcAt base 1378) x' m' ?_ ?_ ?_) h1 ?_ ?_
   · rw [h1]; exact pcAt_aligned hb3 r
   · rw [h10, h12]; simp only [BitVec.toNat_ofNat]; omega
   · intro i hi
@@ -202,7 +199,7 @@ theorem u512_memset {D : List (BitVec 64)} {Q : Regs → Mem → Prop} (base : B
 /-- The path of `udivrem<512, 256>()` for u < v from 84: the quotient 0 and the remainder u. -/
 theorem u512_ult {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
     (hr : x.get 1#5 &&& 3 = 0) (hpre : udivrem_512_256.pre x m) (x' : Regs) (m' : Mem)
-    (hF : U512Frame x m x' m') (h10 : x'.get 10#5 = x.get 10#5) (h8 : x'.get 8#5 = x.get 11#5)
+    (hF : U512Frame x m x' m') (h10 : x'.get 10#5 = x.get 10#5) (h11 : x'.get 11#5 = x.get 11#5)
     (hlt : words m (x.get 11#5) 8 < words m (x.get 12#5) 4) :
     Reach (u512Bufs x D) P512 base (pcAt base 84) x' m' (x.get 1#5)
       (udivrem_512_256.post x m) := by
@@ -211,8 +208,8 @@ theorem u512_ult {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, ⟨hua, hun⟩, ⟨hva, hvn⟩, hdru, hdrv, ⟨hsa, hsn⟩, hdsu, hdsv, hdsr⟩ := hpre
   have hz : x'.get 0#5 = 0#64 := by rw [show (0#5 : BitVec 5) = 0 from rfl, Regs.get_zero]; rfl
-  rw [← regs_set_of_get' (by decide) h10, ← regs_set_of_get' (by decide) h8]
-  rv_exec_cut 327
+  rw [← regs_set_of_get' (by decide) h10, ← regs_set_of_get' (by decide) h11]
+  rv_exec_cut 131
   rename_i w0 hw0 w1 hw1 w2 hw2 w3 hw3
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte, BitVec.reduceSignExtend,
     BitVec.add_zero] at hw0 hw1 hw2 hw3 ⊢
@@ -264,29 +261,29 @@ theorem u512_memFill_zero {x : Regs} {m : Mem} (m' : Mem) (hpre : udivrem_512_25
   obtain ⟨⟨hra, hrn⟩, -⟩ := hpre
   exact memWord_memFill_zero _ _ _ _ (by bv_omega)
 
-/-- The path of `udivrem<512, 256>()` for v = 0 from 336: `memset()` of the result. -/
+/-- The path of `udivrem<512, 256>()` for v = 0 from 139: `memset()` of the result. -/
 theorem u512_vzero {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
     (hb3 : base &&& 3 = 0) (hr : x.get 1#5 &&& 3 = 0) (hpre : udivrem_512_256.pre x m)
     (x' : Regs) (m' : Mem) (hF : U512Frame x m x' m') (h10 : x'.get 10#5 = x.get 10#5)
     (hv : words m (x.get 12#5) 4 = 0) :
-    Reach (u512Bufs x D) P512 base (pcAt base 336) x' m' (x.get 1#5)
+    Reach (u512Bufs x D) P512 base (pcAt base 139) x' m' (x.get 1#5)
       (udivrem_512_256.post x m) := by
   rw [← regs_set_of_get' (by decide) h10]
-  rv_exec_cut 1308
+  rv_exec_cut 1378
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-  rw [show pcAt base 338 + 4096#64 + BitVec.signExtend 64 3880#12 = pcAt base 1308 by
+  rw [show pcAt base 141 + 4096#64 + BitVec.signExtend 64 852#12 = pcAt base 1378 by
       simp only [pcAt, BitVec.reduceSignExtend]; bv_omega,
-    update_aligned (pcAt_aligned hb3 1308)]
+    update_aligned (pcAt_aligned hb3 1378)]
   have hF1 : U512Frame x m ((((((x'.set (10#5) (x.get 10#5)).set 12#5 96#64).set 11#5 0#64).set
-      (1#5) (pcAt base 338 + 4096#64)).set (1#5) (pcAt base 340))) m' :=
+      (1#5) (pcAt base 141 + 4096#64)).set (1#5) (pcAt base 143))) m' :=
     U512Frame.regs hF (by simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte])
       (by u512_cs)
-  refine u512_memset base x m hb3 hpre _ m' ?_ ?_ ?_ 340 ?_ ?_
+  refine u512_memset base x m hb3 hpre _ m' ?_ ?_ ?_ 143 ?_ ?_
   all_goals try simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
   intro x'' m'' hm hx10 hcs
   subst hm
   have hF2 := (hF1.memFill hpre).callee hcs
-  rv_exec_cut 327
+  rv_exec_cut 131
   have hz : ∀ c : BitVec 64, c.toNat + 8 ≤ 96 →
       memWord (IntxRV.memFill m' (x.get 10#5).toNat 0#8 96) (x.get 10#5 + c).toNat = 0#64 :=
     u512_memFill_zero m' hpre
@@ -329,17 +326,17 @@ theorem U512Frame.words_u {x : Regs} {m : Mem} {x' : Regs} {m' : Mem} (hF : U512
   simp only [udivrem_512_256.pre, Buf, Disjoint] at hpre
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, ⟨hua, hun⟩, -, hdru, -, ⟨hsa, hsn⟩, hdsu, -, -⟩ := hpre
-  exact words_of_unchangedExcept2 hF.2.2.2.2.2.2.2.2.1 k _ (by omega) (by omega) (by omega)
+  exact words_of_unchangedExcept2 hF.2.2.2.2.2.2.2.1 k _ (by omega) (by omega) (by omega)
 
 /-- The table of the reciprocal in the memory of the frame. -/
 theorem U512Frame.holdsData {x : Regs} {m : Mem} {x' : Regs} {m' : Mem} {T : BitVec 64}
     (hF : U512Frame x m x' m') (hw : T.toNat + 8 * 256 ≤ 2 ^ 64)
     (hTr : (x.get 10#5).toNat + 96 ≤ T.toNat ∨ T.toNat + 8 * 256 ≤ (x.get 10#5).toNat)
-    (hTs : (x.get 2#5 - 240#64).toNat + 240 ≤ T.toNat ∨
-      T.toNat + 8 * 256 ≤ (x.get 2#5 - 240#64).toNat)
+    (hTs : (x.get 2#5 - 272#64).toNat + 272 ≤ T.toNat ∨
+      T.toNat + 8 * 256 ≤ (x.get 2#5 - 272#64).toNat)
     (hhold : HoldsData m T reciprocal_2by1_image_data) :
     HoldsData m' T reciprocal_2by1_image_data :=
-  holdsData_of_unchangedExcept2 hF.2.2.2.2.2.2.2.2.1 _ T hw hTr hTs hhold
+  holdsData_of_unchangedExcept2 hF.2.2.2.2.2.2.2.1 _ T hw hTr hTs hhold
 
 /-- The words of the result from the word `k` after `memset()` and a callee that writes its first
 `U ≤ k` words and the `lb` bytes at `b` outside the result. -/

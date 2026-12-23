@@ -347,13 +347,15 @@ in tens of GB: the arithmetic of the runs is in lemmas over a few variables, and
 follows `clear * - h`.
 
 `udivrem<512, 256>()` ([`Div512.lean`](Div512.lean)) has the paths of `udivrem<256, 256>()` with
-calls of `memset()` and `shl<9, 8>()` and the inlined normalization of the divisor and shift of the
-remainder for the 3- and 4-word Knuth divisions. Each path keeps the frame of 160 bytes, a
-predicate over the registers and the memory (`U512Frame`). After `memset()` the memory is
+calls of `memset()`. For a divisor of 3 and 4 words it calls `internal::udivrem_knuth<512, 256, 3>()`
+and `<512, 256, 4>()`, which shift the divisor and u left into the stack and the remainder back.
+Each path keeps the frame of 48 bytes, a predicate over the registers and the memory (`U512Frame`),
+and the two functions keep it with their own frame below it (`U512KFrame`,
+[`Div512K.lean`](Div512K.lean)). After `memset()` the memory is
 `memFill` outside the bytes that the later calls write, which gives the zero words above the ones
 that a callee writes. `rv_subst` substitutes the names of the values of a run: `subst_vars` also
 tries the other equations of the context, which took a minute in these. The counts of the words
-of v and u meet at 54, and each of the 7 exits of the count of u tries the dispatch for each count
+of v and u meet at 53, and each of the 7 exits of the count of u tries the dispatch for each count
 (`u512_exit`).
 
 ### Calls and constant data
@@ -385,7 +387,7 @@ A function that calls others and has one caller can be proved as a part of the c
 of `intx::part` in `Api.cpp` get no specification and no image. Their code follows the code of the
 caller in its image, and the functions that the parts call come after them, `memset()` last, so that
 the images of the callees stay in one piece. The run of the caller goes through the call and the
-return.
+return, as in [`Div512K3.lean`](Div512K3.lean).
 
 The instances of `intx::wip` in `Api.cpp` get their specifications without the checks of their proofs, until they
 are proved.
