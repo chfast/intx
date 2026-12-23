@@ -350,24 +350,24 @@ theorem am_main {D : List (BitVec 64)} (base T : BitVec 64) (x : Regs) (m : Mem)
       T.toNat + 8 * 256 ≤ (x.get 2#5 - 496#64).toNat)
     (hhold : HoldsData m T reciprocal_2by1_image_data) (hD : ∀ a ∈ bufWords T 256, a ∈ D)
     (hT0 : pcAt (pcAt (pcAt base 158) 182) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0xc04#12).signExtend 64) = T)
+      (0xbe4#12).signExtend 64) = T)
     (hT1 : pcAt (pcAt (pcAt base 158) 375) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0x900#12).signExtend 64) = T)
+      (0x8e0#12).signExtend 64) = T)
     (hT2 : pcAt (pcAt (pcAt base 158) 618) 54 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0x470#12).signExtend 64) = T)
+      (0x450#12).signExtend 64) = T)
     (hT3 : pcAt (pcAt (pcAt base 158) 932) 50 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xf98#12).signExtend 64) = T)
+      (0xf78#12).signExtend 64) = T)
     (hT4 : pcAt (pcAt (pcAt base 158) 1275) 65 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xa00#12).signExtend 64) = T)
+      (0x9e0#12).signExtend 64) = T)
     (hT5 : pcAt (pcAt (pcAt base 158) 1457) 64 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x72c#12).signExtend 64) = T)
+      (0x70c#12).signExtend 64) = T)
     (hT6 : pcAt (pcAt (pcAt base 158) 1661) 87 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x3a0#12).signExtend 64) = T)
+      (0x380#12).signExtend 64) = T)
     (hT7 : pcAt (pcAt (pcAt base 158) 1948) 107 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xed4#12).signExtend 64) = T)
+      (0xeb4#12).signExtend 64) = T)
     (hT8 : pcAt (pcAt (pcAt base 158) 2273) 84 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xa1c#12).signExtend 64) = T)
-    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 184 + ((0x0#20 ++ 0x000#12).signExtend 64 +
+      (0x9fc#12).signExtend 64) = T)
+    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 176 + ((0x0#20 ++ 0x000#12).signExtend 64 +
       (0x3ac#12).signExtend 64) = T)
     (x' : Regs) (m' : Mem) (hF : AMFrame x m x' m') (h10 : x'.get 10#5 = x.get 10#5)
     (h11 : x'.get 11#5 = x.get 11#5) (h12 : x'.get 12#5 = x.get 12#5)

@@ -40,7 +40,7 @@ theorem u320_knuth {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem
     (hTs : (x.get 2#5 - 336#64).toNat + 336 ≤ T.toNat ∨
       T.toNat + 8 * 256 ≤ (x.get 2#5 - 336#64).toNat)
     (hhold : HoldsData m T reciprocal_2by1_image_data) (hD : ∀ a ∈ bufWords T 256, a ∈ D)
-    (hT9 : pcAt (pcAt base 2585) 184 + ((hi9 ++ 0x000#12).signExtend 64 + lo9.signExtend 64) = T)
+    (hT9 : pcAt (pcAt base 2585) 176 + ((hi9 ++ 0x000#12).signExtend 64 + lo9.signExtend 64) = T)
     (x' : Regs) (m' : Mem) (hF : U320Frame x m x' m') (h10 : x'.get 10#5 = x.get 10#5)
     (h11 : x'.get 11#5 = x.get 11#5) (h13 : x'.get 13#5 = x.get 12#5) (mm : Nat)
     (h8 : x'.get 8#5 = BitVec.ofNat 64 mm) (hmm1 : 1 ≤ mm) (hmm5 : mm ≤ 5)

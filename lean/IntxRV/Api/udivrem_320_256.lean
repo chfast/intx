@@ -65,7 +65,7 @@ theorem udivrem_320_256.reach (hi0 : BitVec 20) (lo0 : BitVec 12) (hi1 : BitVec 
     (hT6 : pcAt (pcAt base 1661) 87 + ((hi6 ++ 0x000#12).signExtend 64 + lo6.signExtend 64) = T)
     (hT7 : pcAt (pcAt base 1948) 107 + ((hi7 ++ 0x000#12).signExtend 64 + lo7.signExtend 64) = T)
     (hT8 : pcAt (pcAt base 2273) 84 + ((hi8 ++ 0x000#12).signExtend 64 + lo8.signExtend 64) = T)
-    (hT9 : pcAt (pcAt base 2585) 184 + ((hi9 ++ 0x000#12).signExtend 64 + lo9.signExtend 64) = T)
+    (hT9 : pcAt (pcAt base 2585) 176 + ((hi9 ++ 0x000#12).signExtend 64 + lo9.signExtend 64) = T)
     (hb3 : base &&& 3 = 0) (hw : T.toNat + 8 * 256 ≤ 2 ^ 64) (hr : x.get 1#5 &&& 3 = 0)
     (hTr : (x.get 10#5).toNat + 72 ≤ T.toNat ∨ T.toNat + 8 * 256 ≤ (x.get 10#5).toNat)
     (hTs : (x.get 2#5 - 336#64).toNat + 336 ≤ T.toNat ∨
@@ -101,7 +101,7 @@ theorem udivrem_320_256.proof_of_decodes (hdec : udivrem_320_256.decodes) :
     udivrem_320_256.spec := by
   apply runsI_of_reach hdec
   intro base ret hb hr _ _ hw x m hx1 hbufs hhold hpre
-  rw [show udivrem_320_256_image_dataOff = 12016 from rfl] at hw hhold hbufs ⊢
+  rw [show udivrem_320_256_image_dataOff = 11984 from rfl] at hw hhold hbufs ⊢
   rw [show udivrem_320_256_image_data.length = 256 from rfl] at hw hbufs ⊢
   have hb3 : base &&& 3 = 0 := by
     have := congrArg (· &&& 3#64) hb
@@ -110,21 +110,21 @@ theorem udivrem_320_256.proof_of_decodes (hdec : udivrem_320_256.decodes) :
   have hpre' := hpre
   simp only [udivrem_320_256.pre, Buf] at hpre'
   simp (disch := decide) only [Regs.eq_get x] at hpre'
-  have hTr := buf_outside (x 10#5) base 9 12016 (8 * 256) (by norm_num)
+  have hTr := buf_outside (x 10#5) base 9 11984 (8 * 256) (by norm_num)
     (hbufs _ (List.mem_append_left _ (List.mem_append_right _ (mem_bufWords_zero (by norm_num)))))
     (hbufs _ (List.mem_append_left _ (List.mem_append_right _ (mem_bufWords (by norm_num)))))
     (by rw [Regs.eq_get x (by decide)]; exact hpre'.1.2) (by norm_num)
-  have hTs := buf_outside (x 2#5 - 336#64) base 42 12016 (8 * 256) (by norm_num)
+  have hTs := buf_outside (x 2#5 - 336#64) base 42 11984 (8 * 256) (by norm_num)
     (hbufs _ (List.mem_append_right _ (mem_bufWords_zero (by norm_num))))
     (hbufs _ (List.mem_append_right _ (mem_bufWords (by norm_num))))
     (by rw [Regs.eq_get x (by decide)]; exact hpre'.2.2.2.2.2.1.2) (by norm_num)
   rw [Regs.eq_get x (by decide)] at hTr hTs
-  have hT : (base + BitVec.ofNat 64 12016).toNat = base.toNat + 12016 := by
+  have hT : (base + BitVec.ofNat 64 11984).toNat = base.toNat + 11984 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   rw [show udivrem_320_256_entry = udivrem_320_256_image_udivrem_320_256_offset from rfl, dataWords,
     ← hx]
   refine Reach.lift udivrem_320_256_image_udivrem_320_256_in (by decide) ?_
-  have h := udivrem_320_256.reach 0x3#20 0xc04#12 0x3#20 0x900#12 0x2#20 0x470#12 0x2#20 0xf98#12 0x2#20 0xa00#12 0x1#20 0x72c#12 0x1#20 0x3a0#12 0x1#20 0xed4#12 0x1#20 0xa1c#12 0x0#20 0x3ac#12
+  have h := udivrem_320_256.reach 0x3#20 0xbe4#12 0x3#20 0x8e0#12 0x2#20 0x450#12 0x2#20 0xf78#12 0x2#20 0x9e0#12 0x1#20 0x70c#12 0x1#20 0x380#12 0x1#20 0xeb4#12 0x1#20 0x9fc#12 0x0#20 0x3ac#12
     (pcAt base udivrem_320_256_image_udivrem_320_256_offset) _ x m
     (by simp only [udivrem_320_256_image_udivrem_320_256_offset, pcAt, BitVec.reduceAppend,
       BitVec.reduceSignExtend]; bv_omega)
@@ -158,7 +158,7 @@ theorem udivrem_320_256.nonvacuous :
   nonVacuousI_of (fun i => if i = 10#5 then 0x80000C00#64 else if i = 11#5 then 0x80000C48#64
       else if i = 12#5 then 0x80000C70#64 else if i = 2#5 then 0x80000DE0#64 else 0)
     (by decide) (by decide) (by decide) (by decide)
-    (by rw [show udivrem_320_256_image_dataOff = 12016 from rfl,
+    (by rw [show udivrem_320_256_image_dataOff = 11984 from rfl,
           show udivrem_320_256_image_data.length = 256 from rfl]
         simp only [udivrem_320_256.bufs, ↓reduceIte, BitVec.reduceEq, BitVec.reduceSub, bufWords,
           List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,

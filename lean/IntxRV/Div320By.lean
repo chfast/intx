@@ -120,11 +120,11 @@ theorem u320_by15 {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
   obtain ⟨⟨hra, hrn⟩, ⟨hua, hun⟩, ⟨hva, hvn⟩, hdru, hdrv, ⟨hsa, hsn⟩, hdsu, hdsv, hdsr⟩ := hpre
   rw [← regs_set_of_get' (by decide) h10, ← regs_set_of_get' (by decide) h11,
     ← regs_set_of_get' (by decide) h8]
-  rv_exec_cut 2996
+  rv_exec_cut 2988
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-  rw [show pcAt base 83 + 12288#64 + BitVec.signExtend 64 3460#12 = pcAt base 2996 by
+  rw [show pcAt base 83 + 12288#64 + BitVec.signExtend 64 3428#12 = pcAt base 2988 by
       simp only [pcAt, BitVec.reduceSignExtend]; bv_omega,
-    update_aligned (pcAt_aligned hb3 2996)]
+    update_aligned (pcAt_aligned hb3 2988)]
   have hF1 := U320Frame.regs (x'' := ((((((((x'.set (8#5) (memWord m (x.get 12#5).toNat)).set
       (11#5) (x.get 11#5)).set (10#5) (x.get 10#5)).set (9#5) (x.get 11#5)).set 12#5 72#64).set
       (18#5) (x.get 10#5)).set 11#5 0#64).set (1#5) (pcAt base 83 + 12288#64)).set (1#5)
@@ -242,11 +242,11 @@ theorem u320_by24 {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem)
     rwa [BitVec.add_zero] at this
   rw [← regs_set_of_get' (by decide) h10, ← regs_set_of_get' (by decide) h11,
     ← regs_set_of_get' (by decide) h13, ← regs_set_of_get' (by decide) h8]
-  rv_exec_cut 2996
+  rv_exec_cut 2988
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-  rw [show pcAt base 62 + 12288#64 + BitVec.signExtend 64 3544#12 = pcAt base 2996 by
+  rw [show pcAt base 62 + 12288#64 + BitVec.signExtend 64 3512#12 = pcAt base 2988 by
       simp only [pcAt, BitVec.reduceSignExtend]; bv_omega,
-    update_aligned (pcAt_aligned hb3 2996)]
+    update_aligned (pcAt_aligned hb3 2988)]
   rename_i w0 hw0
   rw [hv0m] at hw0
   simp only [Defn] at hw0
@@ -374,11 +374,11 @@ theorem u320_by1_call {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : 
   have hUn : (BitVec.ofNat 64 U).toNat = U := by
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   rw [← regs_set_of_get' (by decide) h10]
-  rv_exec_cut 2996
+  rv_exec_cut 2988
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-  rw [show pcAt base 118 + 12288#64 + BitVec.signExtend 64 3320#12 = pcAt base 2996 by
+  rw [show pcAt base 118 + 12288#64 + BitVec.signExtend 64 3288#12 = pcAt base 2988 by
       simp only [pcAt, BitVec.reduceSignExtend]; bv_omega,
-    update_aligned (pcAt_aligned hb3 2996)]
+    update_aligned (pcAt_aligned hb3 2988)]
   have hF1 := U320Frame.regs (x'' := (((((x'.set (10#5) (x.get 10#5)).set 12#5 72#64).set (19#5)
       (x.get 10#5)).set 11#5 0#64).set (1#5) (pcAt base 118 + 12288#64)).set (1#5) (pcAt base 120))
     hF (by simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]) (by u320_cs)
@@ -543,7 +543,7 @@ theorem u320_by2_call {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : 
   rw [BitVec.add_zero] at hv0'
   have hv1' := hF.memWord_v hpre0 8#64 (by decide)
   rw [← regs_set_of_get' (by decide) h10, ← regs_set_of_get' (by decide) h13]
-  rv_exec_cut 2996
+  rv_exec_cut 2988
   rename_i w0 hw0 w1 hw1
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte, BitVec.reduceSignExtend]
     at hw0 hw1 ⊢
@@ -551,9 +551,9 @@ theorem u320_by2_call {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : 
   rw [hv0'] at hw0
   rw [hv1'] at hw1
   subst hw0 hw1
-  rw [show pcAt base 159 + 12288#64 + 18446744073709550676#64 = pcAt base 2996 by
+  rw [show pcAt base 159 + 12288#64 + 18446744073709550644#64 = pcAt base 2988 by
       simp only [pcAt]; bv_omega,
-    update_aligned (pcAt_aligned hb3 2996)]
+    update_aligned (pcAt_aligned hb3 2988)]
   have hF1 := U320Frame.regs (x'' := (((((((((x'.set (13#5) (x.get 12#5)).set (10#5)
       (x.get 10#5)).set (18#5) (memWord m (x.get 12#5).toNat)).set (19#5)
       (memWord m (x.get 12#5 + 8#64).toNat)).set 12#5 72#64).set (20#5) (x.get 10#5)).set

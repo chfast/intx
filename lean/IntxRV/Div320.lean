@@ -204,12 +204,12 @@ theorem u320_memset {D : List (BitVec 64)} {Q : Regs → Mem → Prop} (base : B
     (hcont : ∀ x'' m'', m'' = memFill m' (x.get 10#5).toNat 0#8 72 → x''.get 10#5 = x.get 10#5 →
       (∀ i ∈ calleeSaved, x'' i = x' i) →
       Reach (u320Bufs x D) P320 base (pcAt base r) x'' m'' (x.get 1#5) Q) :
-    Reach (u320Bufs x D) P320 base (pcAt base 2996) x' m' (x.get 1#5) Q := by
+    Reach (u320Bufs x D) P320 base (pcAt base 2988) x' m' (x.get 1#5) Q := by
   simp only [udivrem_320_256.pre, Buf, Disjoint] at hpre
   simp (disch := decide) only [Regs.eq_get x] at hpre
   obtain ⟨⟨hra, hrn⟩, -⟩ := hpre
   refine Reach.call_sub (r := r) (p320_eq ▸ udivrem_320_256_progAt_memset_in) p320_length
-    (memset.reach (A := bufWords (x.get 10#5) 9) (pcAt base 2996) x' m' ?_ ?_ ?_) h1 ?_ ?_
+    (memset.reach (A := bufWords (x.get 10#5) 9) (pcAt base 2988) x' m' ?_ ?_ ?_) h1 ?_ ?_
   · rw [h1]; exact pcAt_aligned hb3 r
   · rw [h10, h12]; simp only [BitVec.toNat_ofNat]; omega
   · intro i hi
@@ -301,11 +301,11 @@ theorem u320_vzero {D : List (BitVec 64)} (base : BitVec 64) (x : Regs) (m : Mem
     Reach (u320Bufs x D) P320 base (pcAt base 177) x' m' (x.get 1#5)
       (udivrem_320_256.post x m) := by
   rw [← regs_set_of_get' (by decide) h10]
-  rv_exec_cut 2996
+  rv_exec_cut 2988
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-  rw [show pcAt base 179 + 12288#64 + BitVec.signExtend 64 3076#12 = pcAt base 2996 by
+  rw [show pcAt base 179 + 12288#64 + BitVec.signExtend 64 3044#12 = pcAt base 2988 by
       simp only [pcAt, BitVec.reduceSignExtend]; bv_omega,
-    update_aligned (pcAt_aligned hb3 2996)]
+    update_aligned (pcAt_aligned hb3 2988)]
   have hF1 : U320Frame x m ((((((x'.set (10#5) (x.get 10#5)).set 12#5 72#64).set 11#5 0#64).set
       (1#5) (pcAt base 179 + 12288#64)).set (1#5) (pcAt base 181))) m' :=
     U320Frame.regs hF (by simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte])

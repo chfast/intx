@@ -5,16 +5,14 @@ import IntxRV.Gen.Api.udivrem_knuth_320
 /-!
 # The blocks of `internal::udivrem_knuth<320, 256>()` with a dynamic size of d
 
-The shift of d into the stack is a loop from the top word (`k320_dn_loop`, from its first word by
-`k320_dn_start`): each word is `k320DnWord`, the word shifted left by the count `s` of the leading
-zeros of the top word with the top bits of the word below; for `s = 0` the code stores the word as
-it is, which `k320DnWord_zero` shows is the same. The shift of the remainder back is a loop from
-the bottom word (`k320_r_loop`, `k320_r_start`) of `k320RWord`. `words_shl` and `words_shr` give
-the values of the shifted buffers. `k320_tail` runs from the store of the quotient word `m - n` at
-133: the call of `udivrem_knuth_normalized()` with the count of the words to divide (`k320_ulen`
-gives its preconditions), the loop of the remainder and the return. `k320_at133` and
-`k320_chain` give the memory at 133 for both paths of the shift of u, and `k320_unw` the value of
-the shifted u.
+The shift of d into the stack is a loop from the bottom word (`k320_dn_loop`, `k320_dn_start`): each
+word is `k320DnWord`, the word shifted left by the count `s` of the leading zeros of the top word
+with the top bits of the word below. The shift of the remainder back is a loop from the bottom word
+(`k320_r_loop`, `k320_r_start`) of `k320RWord`, which for `s = 0` stores the words as they are.
+`words_shl` and `words_shr` give the values of the shifted buffers. `k320_tail` runs from the store
+of the quotient word `m - n` at 123: the call of `udivrem_knuth_normalized()` with the count of the
+words to divide (`k320_ulen` gives its preconditions), the loop of the remainder and the return.
+`k320_at123` and `k320_chain` give the memory at 123, and `k320_unw` the value of the shifted u.
 -/
 
 namespace IntxRV.Api
@@ -101,394 +99,315 @@ theorem words_shl (m mb : Mem) (p q : BitVec 64) (s : Nat) (hs : s < 64) :
       rw [← hsp]
     nlinarith [e, h]
 
+theorem get_of_cl {x y : Regs} {cl : List (BitVec 5)} (h : ∀ r, r ∉ cl → x r = y r) {r : BitVec 5}
+    (hr : r ∉ cl) (hr0 : r ≠ 0) : x.get r = y.get r := by
+  rw [← Regs.eq_get x hr0, h r hr, Regs.eq_get y hr0]
+
 /-- The registers that the shift loop of the divisor of `udivrem_knuth<320, 256>()` changes. -/
-def k320DnCl : List (BitVec 5) := [11#5, 13#5, 15#5]
+def k320DnCl : List (BitVec 5) := [11#5, 13#5, 16#5, 17#5, 19#5]
+
+/-- The word below the word `i` of d, 0 below the word 0. -/
+def k320DnBelow (m : Mem) (dp : BitVec 64) (i : Nat) : BitVec 64 :=
+  if i = 0 then 0#64 else memWord m (dp + BitVec.ofNat 64 (8 * (i - 1))).toNat
 
 /-- The word `i` of d shifted left by `S` with the top bits of the word below, as the code of
 `udivrem_knuth<320, 256>()` computes it. -/
 def k320DnWord (m : Mem) (dp S : BitVec 64) (i : Nat) : BitVec 64 :=
   memWord m (dp + BitVec.ofNat 64 (8 * i)).toNat <<< (S.toNat % 64) |||
-    (memWord m (dp + BitVec.ofNat 64 (8 * (i - 1))).toNat >>> 1) >>>
-      ((S ^^^ 18446744073709551615#64).toNat % 64)
+    (k320DnBelow m dp i >>> 1) >>> ((S ^^^ 18446744073709551615#64).toNat % 64)
 
-/-- The state at the head 71 of the shift loop of the divisor before the word `k`: the words above
-it shifted and stored. -/
+/-- The state at the head 67 of the shift loop of the divisor before the word `i`, `k` words left:
+the words below it shifted and stored. -/
 def k320DnLoop (x0 : Regs) (m0 : Mem) (dp np : BitVec 64) (n : Nat) (S : BitVec 64) (k : Nat)
     (x' : Regs) (m' : Mem) : Prop :=
-  1 ≤ k ∧ k < n ∧ x'.get 11#5 = BitVec.ofNat 64 (8 * k) ∧
-    (∀ i, k < i → i < n →
-      memWord m' (np + BitVec.ofNat 64 (8 * i)).toNat = k320DnWord m0 dp S i) ∧
+  ∃ i, i < n ∧ k = n - i ∧ x'.get 13#5 = np + BitVec.ofNat 64 (8 * i) ∧
+    x'.get 19#5 = dp + BitVec.ofNat 64 (8 * i) ∧ x'.get 11#5 = k320DnBelow m0 dp i ∧
+    (∀ j, j < i →
+      memWord m' (np + BitVec.ofNat 64 (8 * j)).toNat = k320DnWord m0 dp S j) ∧
     UnchangedExcept m0 m' np (8 * n) ∧
     x' 0 = x0 0 ∧ ∀ r, r ∉ k320DnCl → x' r = x0 r
 
-/-- The state after the shift loop of the divisor, at 80: the words 1 to n - 1 stored. -/
+/-- The state after the shift loop of the divisor, at 77: all words stored. -/
 def k320DnExit (x0 : Regs) (m0 : Mem) (dp np : BitVec 64) (n : Nat) (S : BitVec 64)
     (x' : Regs) (m' : Mem) : Prop :=
-  (∀ i, 0 < i → i < n →
+  (∀ i, i < n →
       memWord m' (np + BitVec.ofNat 64 (8 * i)).toNat = k320DnWord m0 dp S i) ∧
     UnchangedExcept m0 m' np (8 * n) ∧
     x' 0 = x0 0 ∧ ∀ r, r ∉ k320DnCl → x' r = x0 r
 
-theorem k320_addr_m8 (u : BitVec 64) (k : Nat) (h1 : 1 ≤ k) (h : u.toNat + 8 * k ≤ 2 ^ 64) :
-    u + BitVec.ofNat 64 (8 * k) + 18446744073709551608#64 = u + BitVec.ofNat 64 (8 * (k - 1)) := by
+theorem k320_p8 (u : BitVec 64) (i : Nat) :
+    u + BitVec.ofNat 64 (8 * i) + 8#64 = u + BitVec.ofNat 64 (8 * (i + 1)) := by
   bv_omega
 
-theorem k320_addr_m8' (u : BitVec 64) (k : Nat) (h1 : 1 ≤ k) (h : u.toNat + 8 * k ≤ 2 ^ 64) :
-    u + (BitVec.ofNat 64 (8 * k) + 18446744073709551608#64) = u + BitVec.ofNat 64 (8 * (k - 1)) := by
-  bv_omega
-
-theorem k320_off_m8 (k : Nat) (h1 : 1 ≤ k) (h : 8 * k < 2 ^ 64) :
-    BitVec.ofNat 64 (8 * k) + 18446744073709551608#64 = BitVec.ofNat 64 (8 * (k - 1)) := by
-  bv_omega
-
-theorem k320_off_m8_zero (k : Nat) (h1 : 1 ≤ k) (h : 8 * k < 2 ^ 64) :
-    BitVec.ofNat 64 (8 * k) + 18446744073709551608#64 = 0#64 ↔ k = 1 := by
-  bv_omega
-
-/-- The shift loop of the divisor from the store of the word `k` at 67: the next word at 71 or the
-end at 80. -/
-theorem k320DnWord_zero (m : Mem) (dp : BitVec 64) (i : Nat) :
-    k320DnWord m dp 0#64 i = memWord m (dp + BitVec.ofNat 64 (8 * i)).toNat := by
-  have hz : ∀ y : BitVec 64, (y >>> 1) >>> 63 = 0#64 := fun y => by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ushiftRight, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
-      Nat.shiftRight_eq_div_pow]
-    have := y.isLt
-    simp only [BitVec.toNat_ofNat]
+theorem k320_end_iff (u : BitVec 64) (i n : Nat) (hi : i < n) (hn : n < 2 ^ 60) :
+    u + BitVec.ofNat 64 (8 * (i + 1)) = u + BitVec.ofNat 64 (8 * n) ↔ i + 1 = n := by
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at this
     omega
-  unfold k320DnWord
-  rw [show (0#64 : BitVec 64).toNat % 64 = 0 from rfl,
-    show ((0#64 : BitVec 64) ^^^ 18446744073709551615#64).toNat % 64 = 63 from rfl,
-    BitVec.shiftLeft_zero, hz, BitVec.or_zero]
-
-theorem k320_dn_tail {A : List (BitVec 64)} {hi : BitVec 20} {lo : BitVec 12} {base tgt : BitVec 64}
-    {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (dp np : BitVec 64) (n : Nat) (S : BitVec 64)
-    (h12 : x0.get 12#5 = np) (hn : n < 2 ^ 60) (hnn : np.toNat + 8 * n ≤ 2 ^ 64)
-    (hnA : ∀ i < n, np + BitVec.ofNat 64 (8 * i) ∈ A)
-    (hk : ∀ x' m', k320DnExit x0 m0 dp np n S x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 80) x' m' tgt Q)
-    (k : Nat) (m' : Mem) (hk1 : 1 ≤ k) (hkn : k < n)
-    (hw : ∀ i, k < i → i < n →
-      memWord m' (np + BitVec.ofNat 64 (8 * i)).toNat = k320DnWord m0 dp S i)
-    (hun : UnchangedExcept m0 m' np (8 * n))
-    (xs : Regs) (h0 : xs 0 = x0 0) (hcl : ∀ r, r ∉ k320DnCl → xs r = x0 r)
-    (h11 : xs.get 11#5 = BitVec.ofNat 64 (8 * k)) (h13 : xs.get 13#5 = k320DnWord m0 dp S k)
-    (ih : ∀ k' < k, ∀ x' m', k320DnLoop x0 m0 dp np n S k' x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 71) x' m' tgt Q) :
-    Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 67) xs m' tgt Q := by
-  have h12' : xs.get 12#5 = np := by
-    rw [← Regs.eq_get xs (by decide), hcl _ (by decide), Regs.eq_get x0 (by decide)]; exact h12
-  have hk8 : (np + BitVec.ofNat 64 (8 * k)).toNat = np.toNat + 8 * k :=
-    toNat_add8 _ _ (by omega) (by omega)
-  rw [← regs_set_of_get' (by decide) h11, ← regs_set_of_get' (by decide) h12',
-    ← regs_set_of_get' (by decide) h13]
-  rv_exec_cut 69
-  rename_i wp hwp
-  refine Reach.step (by decide) (by rv_fetch) ?_
-  simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
-  rv_val
-  rw [hwp.eq]
-  refine ⟨hnA k hkn, ?_⟩
-  have hw' : ∀ i, k - 1 < i → i < n → memWord (memStore m' (np + BitVec.ofNat 64 (8 * k)).toNat
-      (k320DnWord m0 dp S k)) (np + BitVec.ofNat 64 (8 * i)).toNat = k320DnWord m0 dp S i := by
-    intro i hi1 hi2
-    rcases Nat.lt_or_ge k i with hki | hki
-    · have hi8 : (np + BitVec.ofNat 64 (8 * i)).toNat = np.toNat + 8 * i :=
-        toNat_add8 _ _ (by omega) (by omega)
-      rw [memWord_memStore_of_ne _ _ _ _ (by rw [hi8, hk8]; omega)]
-      exact hw i hki hi2
-    · rw [show i = k by omega, memWord_memStore_self]
-  have hun' : UnchangedExcept m0 (memStore m' (np + BitVec.ofNat 64 (8 * k)).toNat
-      (k320DnWord m0 dp S k)) np (8 * n) := by
-    rw [unchangedExcept_memStore _ _ (by rw [hk8]; omega)]
-    exact hun
-  have hcl' : ∀ (a b c d : BitVec 64) (r : BitVec 5), r ∉ k320DnCl →
-      (((((xs.set 13#5 d).set 12#5 np).set 11#5 a).set 15#5 b).set 11#5 c) r = x0 r := by
-    intro a b c d r hr
-    have hr' := hr
-    simp only [k320DnCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
-    obtain ⟨h11', h13', h15'⟩ := hr'
-    simp (config := { decide := true }) only [Regs.set_apply, h11', h13', h15', ↓reduceIte]
-    split_ifs with hh
-    · subst hh; rw [Regs.eq_get x0 (by decide)]; exact h12.symm
-    · exact hcl r hr
-  rv_exec_cut 71 80
-  · -- The end.
-    rename_i hb
-    have hk2 : k = 1 := (k320_off_m8_zero k hk1 (by omega)).1 hb
-    subst hk2
-    refine hk _ _ ⟨fun i hi1 hi2 => hw' i (by omega) hi2, ?_, ?_, hcl' _ _ _ _⟩
-    · exact hun'
-    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
-  · -- The next word.
-    rename_i hb
-    have hk2 : k ≠ 1 := fun h => hb ((k320_off_m8_zero k hk1 (by omega)).2 h)
-    refine ih (k - 1) (by omega) _ _ ⟨by omega, by omega, ?_, hw', hun', ?_, hcl' _ _ _ _⟩
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-      exact k320_off_m8 k hk1 (by omega)
-    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
+  · intro h; rw [h]
 
 theorem k320_dn_loop {A : List (BitVec 64)} {hi : BitVec 20} {lo : BitVec 12} {base tgt : BitVec 64}
     {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (dp np : BitVec 64) (n : Nat) (S : BitVec 64)
-    (h12 : x0.get 12#5 = np) (h19 : x0.get 19#5 = dp) (h21 : x0.get 21#5 = S)
-    (h22 : x0.get 22#5 = S ^^^ 18446744073709551615#64) (hS : S.toNat < 64)
+    (h12 : x0.get 12#5 = S ^^^ 18446744073709551615#64)
+    (h15 : x0.get 15#5 = np + BitVec.ofNat 64 (8 * n)) (h21 : x0.get 21#5 = S)
     (hn : n < 2 ^ 60) (hdn : dp.toNat + 8 * n ≤ 2 ^ 64) (hnn : np.toNat + 8 * n ≤ 2 ^ 64)
     (hdis : dp.toNat + 8 * n ≤ np.toNat ∨ np.toNat + 8 * n ≤ dp.toNat)
     (hdA : ∀ i < n, dp + BitVec.ofNat 64 (8 * i) ∈ A)
     (hnA : ∀ i < n, np + BitVec.ofNat 64 (8 * i) ∈ A)
     (hk : ∀ x' m', k320DnExit x0 m0 dp np n S x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 80) x' m' tgt Q) :
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 77) x' m' tgt Q) :
     ∀ k x' m', k320DnLoop x0 m0 dp np n S k x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 71) x' m' tgt Q := by
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 67) x' m' tgt Q := by
   apply Reach.loop (k320DnLoop x0 m0 dp np n S)
-  intro k x' m' ⟨hk1, hkn, h11, hw, hun, h0, hcl⟩ ih
-  have g : ∀ r, r ∉ k320DnCl → r ≠ 0 → x'.get r = x0.get r := by
-    intro r hr hr0
-    rw [← Regs.eq_get x' hr0, ← Regs.eq_get x0 hr0]; exact hcl r hr
-  have h12' : x'.get 12#5 = np := by rw [g _ (by decide) (by decide)]; exact h12
-  have h19' : x'.get 19#5 = dp := by rw [g _ (by decide) (by decide)]; exact h19
-  have h21' : x'.get 21#5 = S := by rw [g _ (by decide) (by decide)]; exact h21
-  have h22' : x'.get 22#5 = S ^^^ 18446744073709551615#64 := by
-    rw [g _ (by decide) (by decide)]; exact h22
-  rw [← regs_set_of_get' (by decide) h11, ← regs_set_of_get' (by decide) h12',
-    ← regs_set_of_get' (by decide) h19', ← regs_set_of_get' (by decide) h21',
-    ← regs_set_of_get' (by decide) h22']
-  have hk8 : (dp + BitVec.ofNat 64 (8 * k)).toNat = dp.toNat + 8 * k :=
-    toNat_add8 _ _ (by omega) (by omega)
-  have hk18 : (dp + BitVec.ofNat 64 (8 * (k - 1))).toNat = dp.toNat + 8 * (k - 1) :=
-    toNat_add8 _ _ (by omega) (by omega)
-  -- The registers outside the loop: the values of x0.
-  have hcl1 : ∀ r, r ∉ k320DnCl →
-      ((((x'.set 22#5 (S ^^^ 18446744073709551615#64)).set 21#5 S).set 19#5 dp).set 12#5 np) r =
-        x0 r := by
-    intro r hr
-    by_cases e12 : r = 12#5
-    · subst e12; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h12.symm
-    by_cases e19 : r = 19#5
-    · subst e19; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h19.symm
-    by_cases e21 : r = 21#5
-    · subst e21; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h21.symm
-    by_cases e22 : r = 22#5
-    · subst e22; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h22.symm
-    simp (config := { decide := true }) only [Regs.set_apply, e12, e19, e21, e22, ↓reduceIte]
-    exact hcl r hr
-  rv_exec_cut 72
-  rename_i wa hwa
-  -- d[k]
-  refine Reach.step (by decide) (by rv_fetch) ?_
-  simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
-  rv_val
-  rw [hwa.eq]
-  refine ⟨hdA k hkn, fun wk hwk => ?_⟩
-  have hdk : wk = memWord m0 (dp + BitVec.ofNat 64 (8 * k)).toNat := by
-    rw [hwk.eq]; exact memWord_of_unchangedExcept hun _ (by rw [hk8]; omega)
-  rv_exec_cut 67 74
-  · -- S = 0: d[k] as it is.
-    rename_i hS0
-    subst hS0
-    refine k320_dn_tail x0 m0 dp np n 0#64 h12 hn hnn hnA hk k m' hk1 hkn hw hun _ ?_ ?_ ?_ ?_ ih
-    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
-    · intro r hr
-      have hr' := hr
-      simp only [k320DnCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
-      obtain ⟨h11', h13', h15'⟩ := hr'
-      simp (config := { decide := true }) only [Regs.set_apply, h11', h13', h15', ↓reduceIte]
-      exact hcl1 r hr
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-      rw [k320DnWord_zero]; exact hdk
-  · -- S ≠ 0: the funnel shift with d[k - 1].
-    rename_i hS0
-    refine Reach.step (by decide) (by rv_fetch) ?_
-    simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
-    rv_val
-    rw [k320_addr_m8' _ _ hk1 (by omega)]
-    refine ⟨hdA (k - 1) (by omega), fun wk1 hwk1 => ?_⟩
-    have hdk1 : wk1 = memWord m0 (dp + BitVec.ofNat 64 (8 * (k - 1))).toNat := by
-      rw [hwk1.eq]; exact memWord_of_unchangedExcept hun _ (by rw [hk18]; omega)
-    rv_exec_cut 67
-    rename_i a ha b hb c hc d hd
-    refine k320_dn_tail x0 m0 dp np n S h12 hn hnn hnA hk k m' hk1 hkn hw hun _ ?_ ?_ ?_ ?_ ih
-    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
-    · intro r hr
-      have hr' := hr
-      simp only [k320DnCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
-      obtain ⟨h11', h13', h15'⟩ := hr'
-      simp (config := { decide := true }) only [Regs.set_apply, h11', h13', h15', ↓reduceIte]
-      exact hcl1 r hr
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
-      rw [hd.eq, ha.eq, hc.eq, hb.eq, hdk, hdk1]
-      rfl
-
-/-- The registers that the shift loop of the remainder of `udivrem_knuth<320, 256>()` changes. -/
-def k320RCl : List (BitVec 5) := [10#5, 12#5, 13#5, 14#5, 19#5]
-
-/-- The word `i` of the normalized remainder shifted right by `S` with the low bits of the word
-above, as the code of `udivrem_knuth<320, 256>()` computes it. -/
-def k320RWord (m : Mem) (up S : BitVec 64) (i : Nat) : BitVec 64 :=
-  (memWord m (up + BitVec.ofNat 64 (8 * (i + 1))).toNat <<< 1) <<<
-      ((S ^^^ 18446744073709551615#64).toNat % 64) |||
-    memWord m (up + BitVec.ofNat 64 (8 * i)).toNat >>> (S.toNat % 64)
-
-/-- The state at the head 143 of the shift loop of the remainder before the word `i`: the words
-below it shifted and stored. -/
-def k320RLoop (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n : Nat) (S : BitVec 64) (k : Nat)
-    (x' : Regs) (m' : Mem) : Prop :=
-  ∃ i, i + 1 < n ∧ k = n - 1 - i ∧
-    x'.get 10#5 = rp + BitVec.ofNat 64 (8 * i) ∧
-    x'.get 19#5 = up + BitVec.ofNat 64 (8 * (i + 1)) ∧
-    x'.get 12#5 = memWord m0 (up + BitVec.ofNat 64 (8 * i)).toNat ∧
-    (∀ j, j < i → memWord m' (rp + BitVec.ofNat 64 (8 * j)).toNat = k320RWord m0 up S j) ∧
-    UnchangedExcept m0 m' rp (8 * n) ∧
-    x' 0 = x0 0 ∧ ∀ r, r ∉ k320RCl → x' r = x0 r
-
-/-- The state after the shift loop of the remainder, at 153: the words 0 to n - 2 stored. -/
-def k320RExit (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n : Nat) (S : BitVec 64)
-    (x' : Regs) (m' : Mem) : Prop :=
-  (∀ j, j + 1 < n → memWord m' (rp + BitVec.ofNat 64 (8 * j)).toNat = k320RWord m0 up S j) ∧
-    UnchangedExcept m0 m' rp (8 * n) ∧
-    x' 0 = x0 0 ∧ ∀ r, r ∉ k320RCl → x' r = x0 r
-
-theorem k320_r_end (i n : Nat) (hi : i + 1 < n) (hn : n < 2 ^ 60) :
-    BitVec.ofNat 64 (8 * i) + 8#64 = BitVec.ofNat 64 (8 * (n - 1)) ↔ i + 2 = n := by
-  bv_omega
-
-theorem k320_p8 (u : BitVec 64) (i : Nat) :
-    u + (BitVec.ofNat 64 (8 * i) + 8#64) = u + BitVec.ofNat 64 (8 * (i + 1)) := by
-  bv_omega
-
-theorem k320_r_loop {A : List (BitVec 64)} {hi : BitVec 20} {lo : BitVec 12} {base tgt : BitVec 64}
-    {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n : Nat) (S : BitVec 64)
-    (h11 : x0.get 11#5 = rp + BitVec.ofNat 64 (8 * (n - 1))) (h21 : x0.get 21#5 = S)
-    (h22 : x0.get 22#5 = S ^^^ 18446744073709551615#64)
-    (hn : n < 2 ^ 60) (hup : up.toNat + 8 * n ≤ 2 ^ 64) (hrp : rp.toNat + 8 * n ≤ 2 ^ 64)
-    (hdis : up.toNat + 8 * n ≤ rp.toNat ∨ rp.toNat + 8 * n ≤ up.toNat)
-    (huA : ∀ i < n, up + BitVec.ofNat 64 (8 * i) ∈ A)
-    (hrA : ∀ i < n, rp + BitVec.ofNat 64 (8 * i) ∈ A)
-    (hk : ∀ x' m', k320RExit x0 m0 up rp n S x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 153) x' m' tgt Q) :
-    ∀ k x' m', k320RLoop x0 m0 up rp n S k x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 143) x' m' tgt Q := by
-  apply Reach.loop (k320RLoop x0 m0 up rp n S)
-  intro k x' m' ⟨i, hin, hk', h10, h19, h12, hw, hun, h0, hcl⟩ ih
+  intro k x' m' ⟨i, hin, hk', h13, h19, h11, hw, hun, h0, hcl⟩ ih
   subst hk'
-  have g : ∀ r, r ∉ k320RCl → r ≠ 0 → x'.get r = x0.get r := by
-    intro r hr hr0
-    rw [← Regs.eq_get x' hr0, ← Regs.eq_get x0 hr0]; exact hcl r hr
-  have h11' : x'.get 11#5 = rp + BitVec.ofNat 64 (8 * (n - 1)) := by
-    rw [g _ (by decide) (by decide)]; exact h11
-  have h21' : x'.get 21#5 = S := by rw [g _ (by decide) (by decide)]; exact h21
-  have h22' : x'.get 22#5 = S ^^^ 18446744073709551615#64 := by
-    rw [g _ (by decide) (by decide)]; exact h22
-  have hu1 : (up + BitVec.ofNat 64 (8 * (i + 1))).toNat = up.toNat + 8 * (i + 1) :=
+  have g12 := (get_of_cl hcl (r := 12#5) (by decide) (by decide)).trans h12
+  have g15 := (get_of_cl hcl (r := 15#5) (by decide) (by decide)).trans h15
+  have g21 := (get_of_cl hcl (r := 21#5) (by decide) (by decide)).trans h21
+  have hd8 : (dp + BitVec.ofNat 64 (8 * i)).toNat = dp.toNat + 8 * i :=
     toNat_add8 _ _ (by omega) (by omega)
-  have hri : (rp + BitVec.ofNat 64 (8 * i)).toNat = rp.toNat + 8 * i :=
+  have hn8 : (np + BitVec.ofNat 64 (8 * i)).toNat = np.toNat + 8 * i :=
     toNat_add8 _ _ (by omega) (by omega)
-  rw [← regs_set_of_get' (by decide) h10, ← regs_set_of_get' (by decide) h19,
-    ← regs_set_of_get' (by decide) h12, ← regs_set_of_get' (by decide) h11',
-    ← regs_set_of_get' (by decide) h21', ← regs_set_of_get' (by decide) h22']
-  -- un[i + 1]
+  -- d[i]
   refine Reach.step (by decide) (by rv_fetch) ?_
   simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
-  rv_val
-  refine ⟨huA (i + 1) hin, fun wu hwu => ?_⟩
-  have hdu : wu = memWord m0 (up + BitVec.ofNat 64 (8 * (i + 1))).toNat := by
-    rw [hwu.eq]; exact memWord_of_unchangedExcept hun _ (by rw [hu1]; omega)
-  rv_exec_cut 148
+  refine ⟨by rw [h19]; exact hdA i hin, fun wd hwd => ?_⟩
+  have hwd' : wd = memWord m0 (dp + BitVec.ofNat 64 (8 * i)).toNat := by
+    rw [hwd.eq, h19]; exact memWord_of_unchangedExcept hun _ (by rw [hd8]; omega)
+  rv_exec_cut 72
   rename_i a ha b hb c hc v hv
-  have hv' : v = k320RWord m0 up S i := by
-    rw [hv.eq, hc.eq, hb.eq, ha.eq, hdu]; rfl
+  have hv' : v = k320DnWord m0 dp S i := by
+    rw [hv.eq, hc.eq, hb.eq, ha.eq, hwd', h11, g12, g21]; rfl
   -- The store of the word i.
   refine Reach.step (by decide) (by rv_fetch) ?_
   simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
   rv_val
-  refine ⟨hrA i (by omega), ?_⟩
-  have hw' : ∀ j, j < i + 1 → memWord (memStore m' (rp + BitVec.ofNat 64 (8 * i)).toNat v)
-      (rp + BitVec.ofNat 64 (8 * j)).toNat = k320RWord m0 up S j := by
+  refine ⟨by rw [h13]; exact hnA i hin, ?_⟩
+  have hw' : ∀ j, j < i + 1 → memWord (memStore m' (x'.get 13#5).toNat v)
+      (np + BitVec.ofNat 64 (8 * j)).toNat = k320DnWord m0 dp S j := by
     intro j hj
+    rw [h13]
     rcases Nat.lt_or_ge j i with hji | hji
-    · have hj8 : (rp + BitVec.ofNat 64 (8 * j)).toNat = rp.toNat + 8 * j :=
+    · have hj8 : (np + BitVec.ofNat 64 (8 * j)).toNat = np.toNat + 8 * j :=
         toNat_add8 _ _ (by omega) (by omega)
-      rw [memWord_memStore_of_ne _ _ _ _ (by rw [hj8, hri]; omega)]
+      rw [memWord_memStore_of_ne _ _ _ _ (by rw [hj8, hn8]; omega)]
       exact hw j hji
     · rw [show j = i by omega, memWord_memStore_self, hv']
-  have hun' : UnchangedExcept m0 (memStore m' (rp + BitVec.ofNat 64 (8 * i)).toNat v) rp (8 * n) := by
-    rw [unchangedExcept_memStore _ _ (by rw [hri]; omega)]
+  have hun' : UnchangedExcept m0 (memStore m' (x'.get 13#5).toNat v) np (8 * n) := by
+    rw [h13, unchangedExcept_memStore _ _ (by rw [hn8]; omega)]
     exact hun
-  have hcl' : ∀ (d e f g h i' j k l mm nn : BitVec 64) (r : BitVec 5), r ∉ k320RCl →
-      ((((((((((((((x'.set 22#5 (S ^^^ 18446744073709551615#64)).set 21#5 S).set 11#5 (rp + BitVec.ofNat 64 (8 * (n - 1)))).set 12#5 d).set 19#5 e).set 10#5 f).set 13#5 g).set 12#5 h).set 14#5 i').set 14#5 j).set 12#5 k).set 10#5 l).set 19#5 mm).set 12#5 nn) r =
-        x0 r := by
-    intro d e f g h i' j k l mm nn r hr
-    have hr' := hr
-    simp only [k320RCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
-    obtain ⟨e10, e12, e13, e14, e19⟩ := hr'
-    by_cases e11 : r = 11#5
-    · subst e11; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h11.symm
-    by_cases e21 : r = 21#5
-    · subst e21; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h21.symm
-    by_cases e22 : r = 22#5
-    · subst e22; simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
-      rw [Regs.eq_get x0 (by decide)]; exact h22.symm
-    simp (config := { decide := true }) only [Regs.set_apply, e10, e11, e12, e13, e14, e19, e21,
-      e22, ↓reduceIte]
-    exact hcl r hr
-  rv_exec_cut 143 153
+  have hlast : x'.get 13#5 + 8#64 = x'.get 15#5 ↔ i + 1 = n := by
+    rw [h13, g15, k320_p8]; exact k320_end_iff _ _ _ hin hn
+  rv_exec_cut 67 77
   · -- The next word.
-    rename_i hb
-    have hi2 : i + 2 ≠ n := fun h => hb ((k320_r_end i n hin hn).2 h)
-    refine ih (n - 1 - (i + 1)) (by omega) _ _ ⟨i + 1, by omega, rfl, ?_, ?_, ?_, hw', hun', ?_,
-      hcl' _ _ _ _ _ _ _ _ _ _ _⟩
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; exact k320_p8 _ _
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; exact k320_p8 _ _
-    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; exact hdu
+    rename_i hne
+    have hi1 := mt hlast.2 hne
+    refine ih (n - (i + 1)) (by omega) _ _ ⟨i + 1, by omega, rfl, ?_, ?_, ?_, hw', hun', ?_, ?_⟩
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; rw [h13, k320_p8]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; rw [h19, k320_p8]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+      rw [hwd', k320DnBelow, if_neg (Nat.succ_ne_zero i), Nat.add_sub_cancel]
     · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
+    · intro r hr
+      have hr' := hr
+      simp only [k320DnCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
+      simp (config := { decide := true }) only [Regs.set_apply, hr', ↓reduceIte]
+      exact hcl r hr
   · -- The end.
-    rename_i hb
-    have hi2 : i + 2 = n := (k320_r_end i n hin hn).1 hb
-    refine hk _ _ ⟨fun j hj => hw' j (by omega), hun', ?_, hcl' _ _ _ _ _ _ _ _ _ _ _⟩
-    simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
+    rename_i heq
+    have hi1 := hlast.1 heq
+    refine hk _ _ ⟨fun j hj => hw' j (by omega), hun', ?_, ?_⟩
+    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact h0
+    · intro r hr
+      have hr' := hr
+      simp only [k320DnCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
+      simp (config := { decide := true }) only [Regs.set_apply, hr', ↓reduceIte]
+      exact hcl r hr
 
-/-- The shift loop of the divisor from its first word n - 1 at 71. -/
+/-- The registers that the shift loop of the remainder of `udivrem_knuth<320, 256>()` changes. -/
+def k320RCl : List (BitVec 5) := [11#5, 12#5, 13#5, 19#5]
+
+/-- The value of the word `i` of the numerator shifted right by `s` with the low bits of the word
+above. -/
+def k320RWord (m : Mem) (up : BitVec 64) (s i : Nat) : Nat :=
+  (memWord m (up + BitVec.ofNat 64 (8 * (i + 1))).toNat).toNat * 2 ^ (64 - s) % 2 ^ 64 +
+    (memWord m (up + BitVec.ofNat 64 (8 * i)).toNat).toNat / 2 ^ s
+
+/-- The state at 137 of the shift loop of the remainder before the word `i`: the words below it
+shifted and stored. -/
+def k320RLoop (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n s : Nat) (k : Nat)
+    (x' : Regs) (m' : Mem) : Prop :=
+  ∃ i, i + 1 < n ∧ k = n - i ∧ x'.get 11#5 = rp + BitVec.ofNat 64 (8 * i) ∧
+    x'.get 19#5 = up + BitVec.ofNat 64 (8 * (i + 1)) ∧
+    (∀ j, j < i →
+      (memWord m' (rp + BitVec.ofNat 64 (8 * j)).toNat).toNat = k320RWord m0 up s j) ∧
+    UnchangedExcept m0 m' rp (8 * n) ∧
+    x' 0 = x0 0 ∧ ∀ r, r ∉ k320RCl → x' r = x0 r
+
+/-- The state after the shift loop of the remainder, at 144: the words 0 to n - 2 stored. -/
+def k320RExit (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n s : Nat)
+    (x' : Regs) (m' : Mem) : Prop :=
+  (∀ j, j + 1 < n →
+      (memWord m' (rp + BitVec.ofNat 64 (8 * j)).toNat).toNat = k320RWord m0 up s j) ∧
+    UnchangedExcept m0 m' rp (8 * n) ∧
+    x' 0 = x0 0 ∧ ∀ r, r ∉ k320RCl → x' r = x0 r
+
+theorem k320_m8 (u : BitVec 64) (i : Nat) :
+    u + BitVec.ofNat 64 (8 * (i + 1)) + 18446744073709551608#64 = u + BitVec.ofNat 64 (8 * i) := by
+  bv_omega
+
+theorem k320_r_loop {A : List (BitVec 64)} {hi : BitVec 20} {lo : BitVec 12} {base tgt : BitVec 64}
+    {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n s : Nat) (hs : s < 64)
+    (h10 : x0.get 10#5 = up + BitVec.ofNat 64 (8 * n)) (h21 : x0.get 21#5 = BitVec.ofNat 64 s)
+    (h22 : x0.get 22#5 = 64#64 - BitVec.ofNat 64 s)
+    (hn : n < 2 ^ 60) (hup : up.toNat + 8 * n ≤ 2 ^ 64) (hrp : rp.toNat + 8 * n ≤ 2 ^ 64)
+    (hdis : up.toNat + 8 * n ≤ rp.toNat ∨ rp.toNat + 8 * n ≤ up.toNat)
+    (huA : ∀ i < n, up + BitVec.ofNat 64 (8 * i) ∈ A)
+    (hrA : ∀ i < n, rp + BitVec.ofNat 64 (8 * i) ∈ A)
+    (hk : ∀ x' m', k320RExit x0 m0 up rp n s x' m' →
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 144) x' m' tgt Q) :
+    ∀ k x' m', k320RLoop x0 m0 up rp n s k x' m' →
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 137) x' m' tgt Q := by
+  apply Reach.loop (k320RLoop x0 m0 up rp n s)
+  intro k x' m' ⟨i, hin, hk', h11, h19, hw, hun, h0, hcl⟩ ih
+  subst hk'
+  have g10 := (get_of_cl hcl (r := 10#5) (by decide) (by decide)).trans h10
+  have g21 := (get_of_cl hcl (r := 21#5) (by decide) (by decide)).trans h21
+  have g22 := (get_of_cl hcl (r := 22#5) (by decide) (by decide)).trans h22
+  have hsN : (BitVec.ofNat 64 s).toNat = s := by rw [BitVec.toNat_ofNat]; omega
+  have hu8 : ∀ j, j < n → (up + BitVec.ofNat 64 (8 * j)).toNat = up.toNat + 8 * j :=
+    fun j hj => toNat_add8 _ _ (by omega) (by omega)
+  have hr8 : ∀ j, j < n → (rp + BitVec.ofNat 64 (8 * j)).toNat = rp.toNat + 8 * j :=
+    fun j hj => toNat_add8 _ _ (by omega) (by omega)
+  -- The store of the word i from 133, for both paths, and the next word or the end.
+  have hstore : ∀ x'' : Regs, x''.get 11#5 = x'.get 11#5 → x''.get 19#5 = x'.get 19#5 →
+      x''.get 10#5 = x'.get 10#5 → x'' 0 = x' 0 → (∀ r, r ∉ k320RCl → x'' r = x' r) →
+      (x''.get 12#5).toNat = k320RWord m0 up s i →
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 133) x'' m' tgt Q := by
+    intro x'' e11 e19 e10 e0 ecl hv
+    refine Reach.step (by decide) (by rv_fetch) ?_
+    simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
+    refine ⟨by rw [e11, h11]; exact hrA i (by omega), ?_⟩
+    have hw' : ∀ j, j < i + 1 → (memWord (memStore m' (x''.get 11#5).toNat (x''.get 12#5))
+        (rp + BitVec.ofNat 64 (8 * j)).toNat).toNat = k320RWord m0 up s j := by
+      intro j hj
+      rw [e11, h11]
+      rcases Nat.lt_or_ge j i with hji | hji
+      · rw [memWord_memStore_of_ne _ _ _ _ (by rw [hr8 _ (by omega), hr8 _ (by omega)]; omega)]
+        exact hw j hji
+      · rw [show j = i by omega, memWord_memStore_self, hv]
+    have hun' : UnchangedExcept m0 (memStore m' (x''.get 11#5).toNat (x''.get 12#5)) rp (8 * n) := by
+      rw [e11, h11, unchangedExcept_memStore _ _ (by rw [hr8 _ (by omega)]; omega)]
+      exact hun
+    have hlast : x''.get 19#5 + 8#64 = x''.get 10#5 ↔ i + 1 + 1 = n := by
+      rw [e19, e10, h19, g10, k320_p8]; exact k320_end_iff _ _ _ hin hn
+    rv_exec_cut 137 144
+    · -- The end.
+      rename_i heq
+      have hi1 := hlast.1 heq
+      refine hk _ _ ⟨fun j hj => hw' j (by omega), hun', ?_, ?_⟩
+      · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact e0.trans h0
+      · intro r hr
+        have hr' := hr
+        simp only [k320RCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
+        simp (config := { decide := true }) only [Regs.set_apply, hr', ↓reduceIte]
+        exact (ecl r hr).trans (hcl r hr)
+    · -- The next word.
+      rename_i hne
+      have hi1 := mt hlast.2 hne
+      refine ih (n - (i + 1)) (by omega) _ _ ⟨i + 1, by omega, rfl, ?_, ?_, hw', hun', ?_, ?_⟩
+      · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; rw [e11, h11, k320_p8]
+      · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]; rw [e19, h19, k320_p8]
+      · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]; exact e0.trans h0
+      · intro r hr
+        have hr' := hr
+        simp only [k320RCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr'
+        simp (config := { decide := true }) only [Regs.set_apply, hr', ↓reduceIte]
+        exact (ecl r hr).trans (hcl r hr)
+  -- un[i]
+  refine Reach.step (by decide) (by rv_fetch) ?_
+  simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend]
+  refine ⟨by rw [h19, k320_m8]; exact huA i (by omega), fun w0 hw0 => ?_⟩
+  have hw0' : w0 = memWord m0 (up + BitVec.ofNat 64 (8 * i)).toNat := by
+    rw [hw0.eq, h19, k320_m8]
+    exact memWord_of_unchangedExcept hun _ (by rw [hu8 i (by omega)]; omega)
+  rv_exec_cut 133 139
+  · -- The shift by 0.
+    rename_i hz
+    have hs0 : s = 0 := by rw [← hsN, ← g21, hz]; rfl
+    refine hstore _ ?_ ?_ ?_ ?_ ?_ ?_
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
+    · intro r hr
+      simp only [k320RCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr
+      simp (config := { decide := true }) only [Regs.set_apply, hr, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+      rw [k320RWord, ← hw0', hs0]; simp
+  · -- un[i + 1]
+    rename_i hz
+    have hs0 : 0 < s := by
+      rcases Nat.eq_zero_or_pos s with h | h
+      · exact absurd (by rw [g21, h]) hz
+      · exact h
+    refine Reach.step (by decide) (by rv_fetch) ?_
+    simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
+    rv_val
+    refine ⟨by rw [h19]; exact huA (i + 1) hin, fun w1 hw1 => ?_⟩
+    have hw1' : w1 = memWord m0 (up + BitVec.ofNat 64 (8 * (i + 1))).toNat := by
+      rw [hw1.eq, h19]; exact memWord_of_unchangedExcept hun _ (by rw [hu8 _ hin]; omega)
+    rv_exec_cut 133
+    rename_i a ha b hb v hv
+    refine hstore _ ?_ ?_ ?_ ?_ ?_ ?_
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte]
+    · intro r hr
+      simp only [k320RCl, List.mem_cons, List.not_mem_nil, or_false, not_or] at hr
+      simp (config := { decide := true }) only [Regs.set_apply, hr, ↓reduceIte]
+    · simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
+      rw [k320RWord, ← hw0', ← hw1', hv.eq, hb.eq, ha.eq, g21, g22, hsN, Nat.mod_eq_of_lt hs,
+        show (64#64 - BitVec.ofNat 64 s).toNat % 64 = 64 - s by
+          rw [BitVec.toNat_sub, hsN, BitVec.toNat_ofNat]; omega,
+        toNat_shl_or_shr' _ _ _ hs]
+
+/-- The shift loop of the divisor from its first word at 67. -/
 theorem k320_dn_start {A : List (BitVec 64)} {hi : BitVec 20} {lo : BitVec 12} {base tgt : BitVec 64}
     {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (dp np : BitVec 64) (n : Nat) (S : BitVec 64)
-    (h11 : x0.get 11#5 = BitVec.ofNat 64 (8 * (n - 1))) (hn2 : 2 ≤ n)
-    (h12 : x0.get 12#5 = np) (h19 : x0.get 19#5 = dp) (h21 : x0.get 21#5 = S)
-    (h22 : x0.get 22#5 = S ^^^ 18446744073709551615#64) (hS : S.toNat < 64)
+    (h13 : x0.get 13#5 = np) (h19 : x0.get 19#5 = dp) (h11 : x0.get 11#5 = 0#64) (hn1 : 1 ≤ n)
+    (h12 : x0.get 12#5 = S ^^^ 18446744073709551615#64)
+    (h15 : x0.get 15#5 = np + BitVec.ofNat 64 (8 * n)) (h21 : x0.get 21#5 = S)
     (hn : n < 2 ^ 60) (hdn : dp.toNat + 8 * n ≤ 2 ^ 64) (hnn : np.toNat + 8 * n ≤ 2 ^ 64)
     (hdis : dp.toNat + 8 * n ≤ np.toNat ∨ np.toNat + 8 * n ≤ dp.toNat)
     (hdA : ∀ i < n, dp + BitVec.ofNat 64 (8 * i) ∈ A)
     (hnA : ∀ i < n, np + BitVec.ofNat 64 (8 * i) ∈ A)
     (hk : ∀ x' m', k320DnExit x0 m0 dp np n S x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 80) x' m' tgt Q) :
-    Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 71) x0 m0 tgt Q :=
-  k320_dn_loop x0 m0 dp np n S h12 h19 h21 h22 hS hn hdn hnn hdis hdA hnA hk (n - 1) x0 m0
-    ⟨by omega, by omega, h11, fun i h1 h2 => absurd h2 (by omega), unchangedExcept_refl _ _ _,
-      rfl, fun _ _ => rfl⟩
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 77) x' m' tgt Q) :
+    Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 67) x0 m0 tgt Q :=
+  k320_dn_loop x0 m0 dp np n S h12 h15 h21 hn hdn hnn hdis hdA hnA hk n x0 m0
+    ⟨0, hn1, rfl, by rw [h13]; simp, by rw [h19]; simp, h11, fun j hj => absurd hj (by omega),
+      unchangedExcept_refl _ _ _, rfl, fun _ _ => rfl⟩
 
-/-- The shift loop of the remainder from its first word 0 at 143. -/
+/-- The shift loop of the remainder from its first word at 137. -/
 theorem k320_r_start {A : List (BitVec 64)} {hi : BitVec 20} {lo : BitVec 12} {base tgt : BitVec 64}
-    {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n : Nat) (S : BitVec 64)
-    (h10 : x0.get 10#5 = rp) (h19 : x0.get 19#5 = up + 8#64)
-    (h12 : x0.get 12#5 = memWord m0 up.toNat) (hn2 : 2 ≤ n)
-    (h11 : x0.get 11#5 = rp + BitVec.ofNat 64 (8 * (n - 1))) (h21 : x0.get 21#5 = S)
-    (h22 : x0.get 22#5 = S ^^^ 18446744073709551615#64)
+    {Q : Regs → Mem → Prop} (x0 : Regs) (m0 : Mem) (up rp : BitVec 64) (n s : Nat) (hs : s < 64)
+    (h11 : x0.get 11#5 = rp) (h19 : x0.get 19#5 = up + 8#64) (hn2 : 2 ≤ n)
+    (h10 : x0.get 10#5 = up + BitVec.ofNat 64 (8 * n)) (h21 : x0.get 21#5 = BitVec.ofNat 64 s)
+    (h22 : x0.get 22#5 = 64#64 - BitVec.ofNat 64 s)
     (hn : n < 2 ^ 60) (hup : up.toNat + 8 * n ≤ 2 ^ 64) (hrp : rp.toNat + 8 * n ≤ 2 ^ 64)
     (hdis : up.toNat + 8 * n ≤ rp.toNat ∨ rp.toNat + 8 * n ≤ up.toNat)
     (huA : ∀ i < n, up + BitVec.ofNat 64 (8 * i) ∈ A)
     (hrA : ∀ i < n, rp + BitVec.ofNat 64 (8 * i) ∈ A)
-    (hk : ∀ x' m', k320RExit x0 m0 up rp n S x' m' →
-      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 153) x' m' tgt Q) :
-    Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 143) x0 m0 tgt Q :=
-  k320_r_loop x0 m0 up rp n S h11 h21 h22 hn hup hrp hdis huA hrA hk (n - 1 - 0) x0 m0
-    ⟨0, by omega, rfl, by rw [h10]; try simp, by rw [h19]; try simp, by rw [h12]; try simp,
-      fun j hj => absurd hj (by omega), unchangedExcept_refl _ _ _, rfl, fun _ _ => rfl⟩
+    (hk : ∀ x' m', k320RExit x0 m0 up rp n s x' m' →
+      Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 144) x' m' tgt Q) :
+    Reach A (udivrem_knuth_320_progAt hi lo) base (pcAt base 137) x0 m0 tgt Q :=
+  k320_r_loop x0 m0 up rp n s hs h10 h21 h22 hn hup hrp hdis huA hrA hk n x0 m0
+    ⟨0, by omega, rfl, by rw [h11]; simp, by rw [h19], fun j hj => absurd hj (by omega),
+      unchangedExcept_refl _ _ _, rfl, fun _ _ => rfl⟩
 
 /-- The memory after the prologue of `udivrem_knuth<320, 256>()`: ra and s0 to s6 stored in the
 frame. -/
@@ -536,10 +455,6 @@ theorem k320FrameMem_words (x : Regs) (m : Mem) (hs : (x.get 2#5 - 288#64).toNat
   simp only [k320FrameMem]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     simp (disch := omega) only [memWord_memStore_self, memWord_memStore_of_ne]
-
-theorem get_of_cl {x y : Regs} {cl : List (BitVec 5)} (h : ∀ r, r ∉ cl → x r = y r) {r : BitVec 5}
-    (hr : r ∉ cl) (hr0 : r ≠ 0) : x.get r = y.get r := by
-  rw [← Regs.eq_get x hr0, h r hr, Regs.eq_get y hr0]
 
 theorem k320_sp144 (sp : BitVec 64) (hs : (sp - 288#64).toNat + 288 ≤ 2 ^ 64) :
     sp + 18446744073709551472#64 = sp - 288#64 + BitVec.ofNat 64 (8 * 18) := by
@@ -624,7 +539,11 @@ theorem k320_up8 (sp : BitVec 64) :
   bv_omega
 
 theorem k320_rend (n res : BitVec 64) (h1 : 1 ≤ n.toNat) (hn : 8 * n.toNat < 2 ^ 64) :
-    n <<< 3 + res + 32#64 = res + 40#64 + BitVec.ofNat 64 (8 * (n.toNat - 1)) := by
+    res + (40#64 + n <<< 3) + 18446744073709551608#64 =
+      res + 40#64 + BitVec.ofNat 64 (8 * (n.toNat - 1)) := by
+  bv_omega
+
+theorem k320_shl3 (a n : BitVec 64) : a + n <<< 3 = a + BitVec.ofNat 64 (8 * n.toNat) := by
   bv_omega
 
 theorem k320_un_top (sp n : BitVec 64) (h1 : 1 ≤ n.toNat) (hn : 8 * n.toNat < 2 ^ 64) :
@@ -632,11 +551,11 @@ theorem k320_un_top (sp n : BitVec 64) (h1 : 1 ≤ n.toNat) (hn : 8 * n.toNat < 
       sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * (n.toNat - 1)) := by
   bv_omega
 
-/-- `udivrem_knuth<320, 256>()` from the store of the quotient word m - n at 133: the call of
+/-- `udivrem_knuth<320, 256>()` from the store of the quotient word m - n at 123: the call of
 `udivrem_knuth_normalized()`, the shift of the remainder and the return. -/
 theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Regs) (m : Mem)
     (hb : base &&& 3 = 0)
-    (hT : pcAt base 184 + ((hi ++ 0x000#12).signExtend 64 + lo.signExtend 64) = T)
+    (hT : pcAt base 176 + ((hi ++ 0x000#12).signExtend 64 + lo.signExtend 64) = T)
     (hw : T.toNat + 8 * 256 ≤ 2 ^ 64) (hr : x.get 1#5 &&& 3 = 0)
     (hstk : (x.get 2#5 - 288#64).toNat + 288 ≤ T.toNat ∨
       T.toNat + 8 * 256 ≤ (x.get 2#5 - 288#64).toNat)
@@ -647,16 +566,15 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
     (hnorm' : (memWord m (x.get 13#5 + BitVec.ofNat 64 (8 * ((x.get 14#5).toNat - 1))).toNat).toNat * 2 ^ s < 2 ^ 64)
     (xs : Regs) (ms : Mem)
     (h2 : xs.get 2#5 = x.get 2#5 + 18446744073709551472#64) (h8 : xs.get 8#5 = x.get 10#5)
-    (h9 : xs.get 9#5 = x.get 12#5)
     (h12 : (xs.get 12#5).toNat = (x.get 12#5).toNat +
       if (memWord m (x.get 13#5 + BitVec.ofNat 64 (8 * ((x.get 14#5).toNat - 1))).toNat).toNat ≤
         (memWord m (x.get 11#5 + BitVec.ofNat 64 (8 * ((x.get 12#5).toNat - 1))).toNat).toNat
       then 1 else 0)
-    (h13 : xs.get 13#5 = x.get 10#5 + BitVec.ofNat 64 (8 * ((x.get 12#5).toNat - (x.get 14#5).toNat)))
-    (h14 : xs.get 14#5 = x.get 14#5) (h18 : xs.get 18#5 = x.get 11#5)
+    (h11 : xs.get 11#5 = x.get 10#5 + BitVec.ofNat 64 (8 * ((x.get 12#5).toNat - (x.get 14#5).toNat)))
+    (h14 : xs.get 14#5 = x.get 14#5) (h18 : xs.get 18#5 = x.get 10#5 + 40#64)
     (h19 : xs.get 19#5 = x.get 2#5 + 18446744073709551512#64)
     (h20 : xs.get 20#5 = x.get 14#5 <<< 3) (h21 : xs.get 21#5 = BitVec.ofNat 64 s)
-    (h22 : xs.get 22#5 = BitVec.ofNat 64 s ^^^ 18446744073709551615#64)
+    (h22 : xs.get 22#5 = 64#64 - BitVec.ofNat 64 s)
     (hcs : ∀ r ∈ [3#5, 4#5, 23#5, 24#5, 25#5, 26#5, 27#5], xs r = x r)
     (hfw : memWord ms (x.get 2#5 + 18446744073709551608#64).toNat = x.get 1#5 ∧
       memWord ms (x.get 2#5 + 18446744073709551600#64).toNat = x.get 8#5 ∧
@@ -673,7 +591,7 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
     (hunw : words ms (x.get 2#5 + 18446744073709551504#64) 6 = words m (x.get 11#5) 5 * 2 ^ s) :
     Reach (bufWords (x.get 11#5) 5 ++ bufWords (x.get 13#5) (x.get 14#5).toNat ++
         bufWords (x.get 10#5) 9 ++ bufWords (x.get 2#5 - 288#64) 36 ++ bufWords T 256)
-      (udivrem_knuth_320_progAt hi lo) base (pcAt base 133) xs ms (x.get 1#5)
+      (udivrem_knuth_320_progAt hi lo) base (pcAt base 123) xs ms (x.get 1#5)
       (udivrem_knuth_320.post x m) := by
   have hpre' := hpre
   simp only [udivrem_knuth_320.pre, Buf, Disjoint] at hpre'
@@ -701,7 +619,7 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
     rw [show (xs.get 12#5).toNat + (6 - (xs.get 12#5).toNat) = 6 by omega, hunw] at hs6
     exact lo_of_lt hs6 hUlt
   rw [← regs_set_of_get' (by decide) h2, ← regs_set_of_get' (by decide) h8,
-    ← regs_set_of_get' (by decide) h9, ← regs_set_of_get' (by decide) h13,
+    ← regs_set_of_get' (by decide) h11,
     ← regs_set_of_get' (by decide) h14, ← regs_set_of_get' (by decide) h18,
     ← regs_set_of_get' (by decide) h19, ← regs_set_of_get' (by decide) h20,
     ← regs_set_of_get' (by decide) h21, ← regs_set_of_get' (by decide) h22]
@@ -712,18 +630,18 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
   try simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
   refine ⟨List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
     (mem_bufWords (i := (x.get 12#5).toNat - (x.get 14#5).toNat) (by omega)))), ?_⟩
-  rv_exec_cut 168
+  rv_exec_cut 160
   simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte, BitVec.reduceSignExtend]
-  rw [show pcAt base 137 + 124#64 = pcAt base 168 by simp only [pcAt]; bv_omega,
-    update_aligned (pcAt_aligned hb 168)]
+  rw [show pcAt base 128 + 128#64 = pcAt base 160 by simp only [pcAt]; bv_omega,
+    update_aligned (pcAt_aligned hb 160)]
   -- The call of udivrem_knuth_normalized().
-  refine Reach.call_sub (r := 139) udivrem_knuth_320_progAt_udivrem_knuth_normalized_in
+  refine Reach.call_sub (r := 130) udivrem_knuth_320_progAt_udivrem_knuth_normalized_in
     (by rw [udivrem_knuth_320_progAt_length]; decide)
-    (udivrem_knuth_normalized.reach hi lo (pcAt base 168) T _ _ (pcAt_aligned hb 168) ?_ hw ?_ ?_ ?_
+    (udivrem_knuth_normalized.reach hi lo (pcAt base 160) T _ _ (pcAt_aligned hb 160) ?_ hw ?_ ?_ ?_
       ?_) ?_ ?_ ?_
   all_goals try simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
   · rw [pcAt_pcAt]; exact hT
-  · exact pcAt_aligned hb 139
+  · exact pcAt_aligned hb 130
   · rw [k320_sp288]; omega
   · have hq8 : (x.get 10#5 + BitVec.ofNat 64 (8 * ((x.get 12#5).toNat - (x.get 14#5).toNat))).toNat =
         (x.get 10#5).toNat + 8 * ((x.get 12#5).toNat - (x.get 14#5).toNat) :=
@@ -761,7 +679,7 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
     · rw [k320_sp288] at ha
       exact List.mem_append_left _ (List.mem_append_right _ (mem_bufWords_of_le (by omega) ha))
     · exact List.mem_append_right _ ha
-  -- The return from udivrem_knuth_normalized() at 139.
+  -- The return from udivrem_knuth_normalized() at 130.
   intro x3 m3 ⟨hq3, hr3, hun3, hcs3⟩
   simp only at hq3 hr3
   simp (config := { decide := true }) only [Regs.set_apply, ↓reduceIte] at hq3 hr3 hun3
@@ -780,20 +698,19 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
     ← regs_set_of_get' (by decide) f9, ← regs_set_of_get' (by decide) f18,
     ← regs_set_of_get' (by decide) f19, ← regs_set_of_get' (by decide) f20,
     ← regs_set_of_get' (by decide) f21, ← regs_set_of_get' (by decide) f22]
-  rv_exec_cut 143
-  rename_i wu0 hwu0 wre hwre
+  rv_exec_cut 137
+  rename_i wa0 hwa0
   have hres40 : (x.get 10#5 + 40#64).toNat = (x.get 10#5).toNat + 40 :=
     toNat_add8 _ 40 (by omega) (by omega)
   -- The shift loop of the remainder.
   refine k320_r_start (A := bufWords (x.get 11#5) 5 ++ bufWords (x.get 13#5) (x.get 14#5).toNat ++
       bufWords (x.get 10#5) 9 ++ bufWords (x.get 2#5 - 288#64) 36 ++ bufWords T 256) _ m3
     (x.get 2#5 + 18446744073709551504#64) (x.get 10#5 + 40#64) (x.get 14#5).toNat
-    (BitVec.ofNat 64 s) ?_ ?_ ?_ (by omega) ?_ ?_ ?_ (by omega) (by rw [hunT]; omega)
+    s hs ?_ ?_ (by omega) ?_ ?_ ?_ (by omega) (by rw [hunT]; omega)
     (by rw [hres40]; omega) (by rw [hunT, hres40]; omega) ?_ ?_ ?_
   all_goals try simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte]
   · exact k320_up8 _
-  · exact hwu0.eq
-  · rw [hwre.eq]; exact k320_rend _ _ (by omega) (by omega)
+  · rw [hwa0.eq, ← k320_shl3]; bv_omega
   · intro i hi
     rw [k320_sp112 _ hsn]
     exact List.mem_append_left _ (List.mem_append_right _
@@ -803,16 +720,16 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
       by bv_omega]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
       (mem_bufWords (by omega))))
-  -- The last word of the remainder at 153.
+  -- The last word of the remainder at 144.
   intro x5 m5 ⟨hrw, hrun, h50, hcl5⟩
   have g2 := get_of_cl hcl5 (r := 2#5) (by decide) (by decide)
-  have g8 := get_of_cl hcl5 (r := 8#5) (by decide) (by decide)
+  have g18 := get_of_cl hcl5 (r := 18#5) (by decide) (by decide)
   have g20 := get_of_cl hcl5 (r := 20#5) (by decide) (by decide)
   have g21 := get_of_cl hcl5 (r := 21#5) (by decide) (by decide)
-  simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte] at g2 g8 g20 g21
-  rw [← regs_set_of_get' (by decide) g2, ← regs_set_of_get' (by decide) g8,
+  simp (config := { decide := true }) only [Regs.get_set, ↓reduceIte] at g2 g18 g20 g21
+  rw [← regs_set_of_get' (by decide) g2, ← regs_set_of_get' (by decide) g18,
     ← regs_set_of_get' (by decide) g20, ← regs_set_of_get' (by decide) g21]
-  rv_exec_cut 155
+  rv_exec_cut 146
   rename_i wa hwa
   -- un[n - 1]
   refine Reach.step (by decide) (by rv_fetch) ?_
@@ -823,19 +740,20 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
     rw [k320_sp112 _ hsn, ptr_add_add _ _ _ (by omega)]
     exact List.mem_append_left _ (List.mem_append_right _ (mem_bufWords (by omega))),
     fun wl hwl => ?_⟩
-  rv_exec_cut 157
+  rv_exec_cut 149
+  rename_i wsh hwsh wq hwq
   -- The store of the last word of the remainder.
   refine Reach.step (by decide) (by rv_fetch) ?_
   simp only [StepGoal, Nat.reduceAdd, BitVec.reduceSignExtend, BitVec.add_zero]
   rv_val
-  rw [hwre.eq, k320_rend _ _ (by omega) (by omega)]
+  rw [hwq.eq, k320_rend _ _ (by omega) (by omega)]
   refine ⟨by
     rw [show x.get 10#5 + 40#64 + BitVec.ofNat 64 (8 * ((x.get 14#5).toNat - 1)) =
       x.get 10#5 + BitVec.ofNat 64 (8 * (5 + ((x.get 14#5).toNat - 1))) by bv_omega]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
       (mem_bufWords (by omega)))), ?_⟩
   rv_exec
-  rename_i wsh hwsh wra hwra ws0 hws0 ws1 hws1 ws2 hws2 ws3 hws3 ws4 hws4 ws5 hws5 ws6 hws6
+  rename_i wra hwra ws0 hws0 ws1 hws1 ws2 hws2 ws3 hws3 ws4 hws4 ws5 hws5 ws6 hws6
   -- The frame words: unchanged since the prologue.
   have hq8 : (x.get 10#5 + BitVec.ofNat 64 (8 * ((x.get 12#5).toNat - (x.get 14#5).toNat))).toNat =
       (x.get 10#5).toNat + 8 * ((x.get 12#5).toNat - (x.get 14#5).toNat) :=
@@ -976,8 +894,7 @@ theorem k320_tail {hi : BitVec 20} {lo : BitVec 12} (base T : BitVec 64) (x : Re
       have hj8 : (x.get 10#5 + 40#64 + BitVec.ofNat 64 (8 * j)).toNat =
           (x.get 10#5).toNat + 40 + 8 * j := by
         rw [toNat_add8 _ _ (by omega) (by rw [hres40]; omega), hres40]
-      rw [memWord_memStore_of_ne _ _ _ _ (by rw [hj8, hlast]; omega), hrw j hj, k320RWord,
-        funnel_shr_val _ _ _ (by rw [hsN]; exact hs), hsN]
+      rw [memWord_memStore_of_ne _ _ _ _ (by rw [hj8, hlast]; omega), hrw j hj, k320RWord]
     · rw [← BitVec.add_assoc, memWord_memStore_self, hwsh.eq, BitVec.toNat_ushiftRight, hsN,
         Nat.mod_eq_of_lt hs, Nat.shiftRight_eq_div_pow, hwl.eq,
         memWord_of_unchangedExcept hrun _ (by
@@ -1030,20 +947,19 @@ theorem k320_q_addr (r a b : BitVec 64) (h : b.toNat ≤ a.toNat) (ha : 8 * a.to
     r + (a - b) <<< 3 = r + BitVec.ofNat 64 (8 * (a.toNat - b.toNat)) := by
   bv_omega
 
-/-- The memory of `udivrem_knuth<320, 256>()` at 133: the frame, the result zero, and the
+/-- The memory of `udivrem_knuth<320, 256>()` at 123: the frame, the result zero, and the
 shifted divisor at sp - 144 (the stores after 80 are into the words of the shifted numerator). -/
-theorem k320_at133 (x : Regs) (m : Mem) (hpre : udivrem_knuth_320.pre x m) (s : Nat) (hs : s < 64)
+theorem k320_at123 (x : Regs) (m : Mem) (hpre : udivrem_knuth_320.pre x m) (s : Nat) (hs : s < 64)
     (hnorm' : (memWord m (x.get 13#5 + BitVec.ofNat 64 (8 * ((x.get 14#5).toNat - 1))).toNat).toNat *
       2 ^ s < 2 ^ 64)
-    (m80 ms : Mem)
-    (hdun : UnchangedExcept (memFill (k320FrameMem x m) (x.get 10#5).toNat 0#8 72) m80
+    (m77 ms : Mem)
+    (hdun : UnchangedExcept (memFill (k320FrameMem x m) (x.get 10#5).toNat 0#8 72) m77
       (x.get 2#5 + 18446744073709551472#64) (8 * (x.get 14#5).toNat))
-    (hdw : ∀ i, 0 < i → i < (x.get 14#5).toNat →
-      memWord m80 (x.get 2#5 + 18446744073709551472#64 + BitVec.ofNat 64 (8 * i)).toNat =
+    (hdw : ∀ i, i < (x.get 14#5).toNat →
+      memWord m77 (x.get 2#5 + 18446744073709551472#64 + BitVec.ofNat 64 (8 * i)).toNat =
         k320DnWord (memFill (k320FrameMem x m) (x.get 10#5).toNat 0#8 72) (x.get 13#5)
           (BitVec.ofNat 64 s) i)
-    (v0 : BitVec 64) (hv0 : v0 = memWord m (x.get 13#5).toNat <<< ((BitVec.ofNat 64 s).toNat % 64))
-    (hU1 : UnchangedExcept (memStore m80 (x.get 2#5 + 18446744073709551472#64).toNat v0) ms
+    (hU1 : UnchangedExcept m77 ms
       (x.get 2#5 + 18446744073709551504#64) 48) :
     (memWord ms (x.get 2#5 + 18446744073709551608#64).toNat = x.get 1#5 ∧
       memWord ms (x.get 2#5 + 18446744073709551600#64).toNat = x.get 8#5 ∧
@@ -1066,31 +982,29 @@ theorem k320_at133 (x : Regs) (m : Mem) (hpre : udivrem_knuth_320.pre x m) (s : 
   have hfun := k320FrameMem_unchanged x m hsn
   -- The memory below the words of the shifted numerator, from the start.
   have hms : ∀ b, b + 8 ≤ (x.get 2#5 - 288#64).toNat + 176 ∨ (x.get 2#5 - 288#64).toNat + 224 ≤ b →
-      (b + 8 ≤ (x.get 2#5 - 288#64).toNat + 144 ∨ (x.get 2#5 - 288#64).toNat + 152 ≤ b) →
       (b + 8 ≤ (x.get 2#5 - 288#64).toNat + 144 ∨
         (x.get 2#5 - 288#64).toNat + 144 + 8 * (x.get 14#5).toNat ≤ b) →
       memWord ms b = memWord (memFill (k320FrameMem x m) (x.get 10#5).toNat 0#8 72) b := by
-    intro b h1 h2 h3
+    intro b h1 h2
     rw [memWord_of_unchangedExcept hU1 b (by rw [t112]; omega),
-      memWord_memStore_of_ne _ _ _ _ (by rw [t144]; omega),
       memWord_of_unchangedExcept hdun b (by rw [t144]; omega)]
   have hfw := k320FrameMem_words x m hsn
   obtain ⟨f1, f8, f9, f18, f19, f20, f21, f22⟩ := k320_frame_toNat (x.get 2#5) hsn
   refine ⟨?_, ?_, ?_, ?_⟩
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     all_goals
-      rw [hms _ (by omega) (by omega) (by omega),
+      rw [hms _ (by omega) (by omega),
         memWord_memFill_of_disjoint _ _ _ _ _ (by omega)]
     exacts [hfw.1, hfw.2.1, hfw.2.2.1, hfw.2.2.2.1, hfw.2.2.2.2.1, hfw.2.2.2.2.2.1,
       hfw.2.2.2.2.2.2.1, hfw.2.2.2.2.2.2.2]
   · intro k hk1 hk2
-    rw [hU1 k (by rw [t112]; omega), getElem?_memStore_of_ne _ _ _ _ (by rw [t144]; omega),
+    rw [hU1 k (by rw [t112]; omega), 
       hdun k (by rw [t144]; omega),
       unchangedExcept_memFill (k320FrameMem x m) (x.get 10#5) 0#8 72 k (by omega),
       hfun k (by omega)]
   · intro i hi
     have hi8 := toNat_add8 (x.get 10#5) (8 * i) (by omega) (by omega)
-    rw [hms _ (by rw [hi8]; omega) (by rw [hi8]; omega) (by rw [hi8]; omega),
+    rw [hms _ (by rw [hi8]; omega) (by rw [hi8]; omega),
       memWord_memFill_zero _ _ _ _ (by rw [hi8]; omega)]
   · have hsN : (BitVec.ofNat 64 s).toNat = s := by rw [BitVec.toNat_ofNat]; omega
     -- The words of d in the memory after the prologue.
@@ -1119,39 +1033,34 @@ theorem k320_at133 (x : Regs) (m : Mem) (hpre : udivrem_knuth_320.pre x m) (s : 
           (x.get 2#5 - 288#64).toNat + 144 + 8 * i := by
         rw [toNat_add8 _ _ (by omega) (by rw [t144]; omega), t144]
       rw [memWord_of_unchangedExcept hU1 _ (by rw [hi8, t112]; omega)]
+      rw [hdw i hi, k320DnWord, funnel_shl_val _ _ _ (by rw [hsN]; exact hs), hsN, hmd i hi,
+        k320DnBelow]
       by_cases hi0 : i = 0
-      · subst hi0
-        simp only [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero,
-          memWord_memStore_self, if_true]
-        rw [hv0, BitVec.toNat_shiftLeft, hsN, Nat.mod_eq_of_lt hs, Nat.shiftLeft_eq, Nat.add_zero]
-      · rw [memWord_memStore_of_ne _ _ _ _ (by rw [hi8, t144]; omega), hdw i (by omega) hi,
-          k320DnWord, funnel_shl_val _ _ _ (by rw [hsN]; exact hs), hsN, hmd i hi,
-          hmd (i - 1) (by omega), if_neg hi0]
+      · rw [if_pos hi0, if_pos hi0]; simp
+      · rw [if_neg hi0, if_neg hi0, hmd (i - 1) (by omega)]
 
-/-- The stores of `udivrem_knuth<320, 256>()` after 80: the word 0 of the shifted divisor, then the
-words of the shifted numerator. -/
-abbrev k320Chain (m80 : Mem) (sp v0 v5 v4 v3 v2 w0 w1 : BitVec 64) : Mem :=
-  memStore (memStore (memStore (memStore (memStore (memStore (memStore m80
-    (sp + 18446744073709551472#64).toNat v0) (sp + 18446744073709551544#64).toNat v5)
-    (sp + 18446744073709551536#64).toNat v4) (sp + 18446744073709551528#64).toNat v3)
-    (sp + 18446744073709551520#64).toNat v2) (sp + 18446744073709551504#64).toNat w0)
-    (sp + 18446744073709551512#64).toNat w1
+/-- The stores of `udivrem_knuth<320, 256>()` after 77: the words of the shifted numerator. -/
+abbrev k320Chain (m77 : Mem) (sp w0 w1 v2 v3 v4 v5 : BitVec 64) : Mem :=
+  memStore (memStore (memStore (memStore (memStore (memStore m77
+    (sp + 18446744073709551504#64).toNat w0) (sp + 18446744073709551512#64).toNat w1)
+    (sp + 18446744073709551520#64).toNat v2) (sp + 18446744073709551528#64).toNat v3)
+    (sp + 18446744073709551536#64).toNat v4) (sp + 18446744073709551544#64).toNat v5
 
-theorem k320_chain (m80 : Mem) (sp : BitVec 64) (hs : (sp - 288#64).toNat + 288 ≤ 2 ^ 64)
-    (v0 v5 v4 v3 v2 w0 w1 : BitVec 64) :
-    UnchangedExcept (memStore m80 (sp + 18446744073709551472#64).toNat v0)
-      (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1) (sp + 18446744073709551504#64) 48 ∧
-    memWord (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1)
+theorem k320_chain (m77 : Mem) (sp : BitVec 64) (hs : (sp - 288#64).toNat + 288 ≤ 2 ^ 64)
+    (w0 w1 v2 v3 v4 v5 : BitVec 64) :
+    UnchangedExcept m77
+      (k320Chain m77 sp w0 w1 v2 v3 v4 v5) (sp + 18446744073709551504#64) 48 ∧
+    memWord (k320Chain m77 sp w0 w1 v2 v3 v4 v5)
       (sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 0)).toNat = w0 ∧
-    memWord (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1)
+    memWord (k320Chain m77 sp w0 w1 v2 v3 v4 v5)
       (sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 1)).toNat = w1 ∧
-    memWord (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1)
+    memWord (k320Chain m77 sp w0 w1 v2 v3 v4 v5)
       (sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 2)).toNat = v2 ∧
-    memWord (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1)
+    memWord (k320Chain m77 sp w0 w1 v2 v3 v4 v5)
       (sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 3)).toNat = v3 ∧
-    memWord (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1)
+    memWord (k320Chain m77 sp w0 w1 v2 v3 v4 v5)
       (sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 4)).toNat = v4 ∧
-    memWord (k320Chain m80 sp v0 v5 v4 v3 v2 w0 w1)
+    memWord (k320Chain m77 sp w0 w1 v2 v3 v4 v5)
       (sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 5)).toNat = v5 := by
   obtain ⟨t144, t72, t80, t88, t96, t104, t112⟩ := k320_stack_toNat sp hs
   have a0 : sp + 18446744073709551504#64 + BitVec.ofNat 64 (8 * 0) = sp + 18446744073709551504#64 := by

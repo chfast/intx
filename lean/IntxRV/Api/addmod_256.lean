@@ -47,24 +47,24 @@ local macro "am_pro_frame" : tactic => `(tactic| (
 outside the table. -/
 theorem addmod_256.reach (base T : BitVec 64) (x : Regs) (m : Mem)
     (hT0 : pcAt (pcAt (pcAt base 158) 182) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0xc04#12).signExtend 64) = T)
+      (0xbe4#12).signExtend 64) = T)
     (hT1 : pcAt (pcAt (pcAt base 158) 375) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0x900#12).signExtend 64) = T)
+      (0x8e0#12).signExtend 64) = T)
     (hT2 : pcAt (pcAt (pcAt base 158) 618) 54 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0x470#12).signExtend 64) = T)
+      (0x450#12).signExtend 64) = T)
     (hT3 : pcAt (pcAt (pcAt base 158) 932) 50 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xf98#12).signExtend 64) = T)
+      (0xf78#12).signExtend 64) = T)
     (hT4 : pcAt (pcAt (pcAt base 158) 1275) 65 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xa00#12).signExtend 64) = T)
+      (0x9e0#12).signExtend 64) = T)
     (hT5 : pcAt (pcAt (pcAt base 158) 1457) 64 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x72c#12).signExtend 64) = T)
+      (0x70c#12).signExtend 64) = T)
     (hT6 : pcAt (pcAt (pcAt base 158) 1661) 87 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x3a0#12).signExtend 64) = T)
+      (0x380#12).signExtend 64) = T)
     (hT7 : pcAt (pcAt (pcAt base 158) 1948) 107 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xed4#12).signExtend 64) = T)
+      (0xeb4#12).signExtend 64) = T)
     (hT8 : pcAt (pcAt (pcAt base 158) 2273) 84 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xa1c#12).signExtend 64) = T)
-    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 184 + ((0x0#20 ++ 0x000#12).signExtend 64 +
+      (0x9fc#12).signExtend 64) = T)
+    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 176 + ((0x0#20 ++ 0x000#12).signExtend 64 +
       (0x3ac#12).signExtend 64) = T)
     (hb3 : base &&& 3 = 0) (hw : T.toNat + 8 * 256 ≤ 2 ^ 64) (hr : x.get 1#5 &&& 3 = 0)
     (hTr : (x.get 10#5).toNat + 32 ≤ T.toNat ∨ T.toNat + 8 * 256 ≤ (x.get 10#5).toNat)
@@ -112,7 +112,7 @@ theorem addmod_256.reach (base T : BitVec 64) (x : Regs) (m : Mem)
 theorem addmod_256.proof_of_decodes (hdec : addmod_256.decodes) : addmod_256.spec := by
   apply runsI_of_reach hdec
   intro base ret hb hr _ _ hw x m hx1 hbufs hhold hpre
-  rw [show addmod_256_image_dataOff = 12648 from rfl] at hw hhold hbufs ⊢
+  rw [show addmod_256_image_dataOff = 12616 from rfl] at hw hhold hbufs ⊢
   rw [show addmod_256_image_data.length = 256 from rfl] at hw hbufs ⊢
   have hb3 : base &&& 3 = 0 := by
     have := congrArg (· &&& 3#64) hb
@@ -121,16 +121,16 @@ theorem addmod_256.proof_of_decodes (hdec : addmod_256.decodes) : addmod_256.spe
   have hpre' := hpre
   simp only [addmod_256.pre, Buf] at hpre'
   simp (disch := decide) only [Regs.eq_get x] at hpre'
-  have hTr := buf_outside (x 10#5) base 4 12648 (8 * 256) (by norm_num)
+  have hTr := buf_outside (x 10#5) base 4 12616 (8 * 256) (by norm_num)
     (hbufs _ (List.mem_append_left _ (List.mem_append_right _ (mem_bufWords_zero (by norm_num)))))
     (hbufs _ (List.mem_append_left _ (List.mem_append_right _ (mem_bufWords (by norm_num)))))
     (by rw [Regs.eq_get x (by decide)]; exact hpre'.1.2) (by norm_num)
-  have hTs := buf_outside (x 2#5 - 496#64) base 62 12648 (8 * 256) (by norm_num)
+  have hTs := buf_outside (x 2#5 - 496#64) base 62 12616 (8 * 256) (by norm_num)
     (hbufs _ (List.mem_append_right _ (mem_bufWords_zero (by norm_num))))
     (hbufs _ (List.mem_append_right _ (mem_bufWords (by norm_num))))
     (by rw [Regs.eq_get x (by decide)]; exact hpre'.2.2.2.2.2.2.2.1.2) (by norm_num)
   rw [Regs.eq_get x (by decide)] at hTr hTs
-  have hT : (base + BitVec.ofNat 64 12648).toNat = base.toNat + 12648 := by
+  have hT : (base + BitVec.ofNat 64 12616).toNat = base.toNat + 12616 := by
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
   rw [show addmod_256_entry = 0 from rfl, dataWords, ← hx]
   exact addmod_256.reach base _ x m
@@ -155,7 +155,7 @@ theorem addmod_256.nonvacuous :
       else if i = 12#5 then 0x80000C40#64 else if i = 13#5 then 0x80000C60#64
       else if i = 2#5 then 0x80000E70#64 else 0)
     (by decide) (by decide) (by decide) (by decide)
-    (by rw [show addmod_256_image_dataOff = 12648 from rfl,
+    (by rw [show addmod_256_image_dataOff = 12616 from rfl,
           show addmod_256_image_data.length = 256 from rfl]
         simp only [addmod_256.bufs, ↓reduceIte, BitVec.reduceEq, BitVec.reduceSub, bufWords,
           List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,

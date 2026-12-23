@@ -50,8 +50,8 @@ theorem pa_length : 4 * (PA).length < 2 ^ 64 := by
   rw [← pa_eq]; decide
 
 /-- `udivrem<320, 256>()` and its callees in the image of `addmod()` nested to the right. -/
-theorem pa_udivrem_in : ((PA).drop 158).take (udivrem_320_256_progAt 0x3#20 0xc04#12 0x3#20 0x900#12 0x2#20 0x470#12 0x2#20 0xf98#12 0x2#20 0xa00#12 0x1#20 0x72c#12 0x1#20 0x3a0#12 0x1#20 0xed4#12 0x1#20 0xa1c#12 0x0#20 0x3ac#12).length =
-    udivrem_320_256_progAt 0x3#20 0xc04#12 0x3#20 0x900#12 0x2#20 0x470#12 0x2#20 0xf98#12 0x2#20 0xa00#12 0x1#20 0x72c#12 0x1#20 0x3a0#12 0x1#20 0xed4#12 0x1#20 0xa1c#12 0x0#20 0x3ac#12 := by
+theorem pa_udivrem_in : ((PA).drop 158).take (udivrem_320_256_progAt 0x3#20 0xbe4#12 0x3#20 0x8e0#12 0x2#20 0x450#12 0x2#20 0xf78#12 0x2#20 0x9e0#12 0x1#20 0x70c#12 0x1#20 0x380#12 0x1#20 0xeb4#12 0x1#20 0x9fc#12 0x0#20 0x3ac#12).length =
+    udivrem_320_256_progAt 0x3#20 0xbe4#12 0x3#20 0x8e0#12 0x2#20 0x450#12 0x2#20 0xf78#12 0x2#20 0x9e0#12 0x1#20 0x70c#12 0x1#20 0x380#12 0x1#20 0xeb4#12 0x1#20 0x9fc#12 0x0#20 0x3ac#12 := by
   rw [← pa_eq]; exact addmod_256_image_udivrem_320_256_in
 
 /-- The addresses of the words of `addmod()`: x, y, mod, the result, the frame of 496 bytes with
@@ -227,24 +227,24 @@ theorem am_call {D : List (BitVec 64)} (base T : BitVec 64) (x : Regs) (m : Mem)
       T.toNat + 8 * 256 ≤ (x.get 2#5 - 496#64).toNat)
     (hhold : HoldsData m T reciprocal_2by1_image_data) (hD : ∀ a ∈ bufWords T 256, a ∈ D)
     (hT0 : pcAt (pcAt (pcAt base 158) 182) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0xc04#12).signExtend 64) = T)
+      (0xbe4#12).signExtend 64) = T)
     (hT1 : pcAt (pcAt (pcAt base 158) 375) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0x900#12).signExtend 64) = T)
+      (0x8e0#12).signExtend 64) = T)
     (hT2 : pcAt (pcAt (pcAt base 158) 618) 54 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0x470#12).signExtend 64) = T)
+      (0x450#12).signExtend 64) = T)
     (hT3 : pcAt (pcAt (pcAt base 158) 932) 50 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xf98#12).signExtend 64) = T)
+      (0xf78#12).signExtend 64) = T)
     (hT4 : pcAt (pcAt (pcAt base 158) 1275) 65 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xa00#12).signExtend 64) = T)
+      (0x9e0#12).signExtend 64) = T)
     (hT5 : pcAt (pcAt (pcAt base 158) 1457) 64 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x72c#12).signExtend 64) = T)
+      (0x70c#12).signExtend 64) = T)
     (hT6 : pcAt (pcAt (pcAt base 158) 1661) 87 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x3a0#12).signExtend 64) = T)
+      (0x380#12).signExtend 64) = T)
     (hT7 : pcAt (pcAt (pcAt base 158) 1948) 107 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xed4#12).signExtend 64) = T)
+      (0xeb4#12).signExtend 64) = T)
     (hT8 : pcAt (pcAt (pcAt base 158) 2273) 84 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xa1c#12).signExtend 64) = T)
-    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 184 + ((0x0#20 ++ 0x000#12).signExtend 64 +
+      (0x9fc#12).signExtend 64) = T)
+    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 176 + ((0x0#20 ++ 0x000#12).signExtend 64 +
       (0x3ac#12).signExtend 64) = T)
     (x' : Regs) (m' : Mem) (hF : AMFrame x m x' m') (h8 : x'.get 8#5 = x.get 10#5)
     (h13 : x'.get 13#5 = x.get 13#5)
@@ -298,8 +298,8 @@ theorem am_call {D : List (BitVec 64)} (base T : BitVec 64) (x : Regs) (m : Mem)
     ring
   have hMw := hFM.words_arg hpre0 13#5 (by decide)
   refine Reach.call_sub (r := 47) pa_udivrem_in pa_length
-    (udivrem_320_256.reach 0x3#20 0xc04#12 0x3#20 0x900#12 0x2#20 0x470#12 0x2#20 0xf98#12
-      0x2#20 0xa00#12 0x1#20 0x72c#12 0x1#20 0x3a0#12 0x1#20 0xed4#12 0x1#20 0xa1c#12 0x0#20
+    (udivrem_320_256.reach 0x3#20 0xbe4#12 0x3#20 0x8e0#12 0x2#20 0x450#12 0x2#20 0xf78#12
+      0x2#20 0x9e0#12 0x1#20 0x70c#12 0x1#20 0x380#12 0x1#20 0xeb4#12 0x1#20 0x9fc#12 0x0#20
       0x3ac#12 (pcAt base 158) T _ _ hT0.down hT1.down hT2.down hT3.down hT4.down hT5.down
       hT6.down hT7.down hT8.down hT9.down (pcAt_aligned hb3 158)
       hw ?_ ?_ ?_ ?_ ?_) ?_ ?_ ?_
@@ -382,24 +382,24 @@ theorem am_slow {D : List (BitVec 64)} (base T : BitVec 64) (x : Regs) (m : Mem)
       T.toNat + 8 * 256 ≤ (x.get 2#5 - 496#64).toNat)
     (hhold : HoldsData m T reciprocal_2by1_image_data) (hD : ∀ a ∈ bufWords T 256, a ∈ D)
     (hT0 : pcAt (pcAt (pcAt base 158) 182) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0xc04#12).signExtend 64) = T)
+      (0xbe4#12).signExtend 64) = T)
     (hT1 : pcAt (pcAt (pcAt base 158) 375) 5 + ((0x3#20 ++ 0x000#12).signExtend 64 +
-      (0x900#12).signExtend 64) = T)
+      (0x8e0#12).signExtend 64) = T)
     (hT2 : pcAt (pcAt (pcAt base 158) 618) 54 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0x470#12).signExtend 64) = T)
+      (0x450#12).signExtend 64) = T)
     (hT3 : pcAt (pcAt (pcAt base 158) 932) 50 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xf98#12).signExtend 64) = T)
+      (0xf78#12).signExtend 64) = T)
     (hT4 : pcAt (pcAt (pcAt base 158) 1275) 65 + ((0x2#20 ++ 0x000#12).signExtend 64 +
-      (0xa00#12).signExtend 64) = T)
+      (0x9e0#12).signExtend 64) = T)
     (hT5 : pcAt (pcAt (pcAt base 158) 1457) 64 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x72c#12).signExtend 64) = T)
+      (0x70c#12).signExtend 64) = T)
     (hT6 : pcAt (pcAt (pcAt base 158) 1661) 87 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0x3a0#12).signExtend 64) = T)
+      (0x380#12).signExtend 64) = T)
     (hT7 : pcAt (pcAt (pcAt base 158) 1948) 107 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xed4#12).signExtend 64) = T)
+      (0xeb4#12).signExtend 64) = T)
     (hT8 : pcAt (pcAt (pcAt base 158) 2273) 84 + ((0x1#20 ++ 0x000#12).signExtend 64 +
-      (0xa1c#12).signExtend 64) = T)
-    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 184 + ((0x0#20 ++ 0x000#12).signExtend 64 +
+      (0x9fc#12).signExtend 64) = T)
+    (hT9 : pcAt (pcAt (pcAt base 158) 2585) 176 + ((0x0#20 ++ 0x000#12).signExtend 64 +
       (0x3ac#12).signExtend 64) = T)
     (x' : Regs) (m' : Mem) (hF : AMFrame x m x' m') (h8 : x'.get 8#5 = x.get 10#5)
     (h11 : x'.get 11#5 = x.get 11#5) (h12 : x'.get 12#5 = x.get 12#5)
