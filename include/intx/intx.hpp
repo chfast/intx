@@ -677,7 +677,8 @@ namespace internal
 
 /// Left-shifts a little-endian word array x by shift bits and stores the result in r.
 /// The r must have the same size as x, or one word more to also receive the bits shifted out.
-/// The r may alias x. The shift must be less than 64.
+/// The r may be the same array as x, but must not overlap it otherwise.
+/// The shift must be less than 64.
 /// @pre shift < 64
 /// @post r = x * 2^shift % 2^(64 * r.size())
 template <size_t RN, size_t XN>
@@ -704,7 +705,8 @@ constexpr void shl(
 }
 
 /// Right-shifts a little-endian word array x by shift bits and stores the result in r
-/// of the same size. The bits shifted out of x are lost. The r may alias x.
+/// of the same size. The bits shifted out of x are lost.
+/// The r may be the same array as x, but must not overlap it otherwise.
 /// The shift must be less than 64.
 constexpr void shr(std::span<uint64_t> r, std::span<const uint64_t> x, unsigned shift) noexcept
 {
