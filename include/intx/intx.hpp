@@ -689,7 +689,7 @@ constexpr void shl(
     INTX_REQUIRE(!x.empty());
     INTX_REQUIRE(r.size() == x.size() || r.size() == x.size() + 1);
     INTX_REQUIRE(shift < 64);
-    // From the lowest word up: the other way slows a following multiplication of r on Apple M4.
+    // This order favors users consuming the low words of r first, e.g. a multiplication.
     const auto n = x.size();
     auto lo = x[0];
     r[0] = lo << shift;
