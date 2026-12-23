@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning].
 - Document the specifications of the functions whose RV64 machine code is formally verified in
   Lean.
   [#495](https://github.com/chfast/intx/pull/495)
+- Go from the lowest word up in the span `shl()`, which makes a following multiplication faster on
+  Apple M4. The result of `shl()` and `shr()` may be the same array as the input, but must not
+  overlap it otherwise: the `shl()` into words above the input no longer works.
+  [#498](https://github.com/chfast/intx/pull/498)
+- Allow empty input in the span `shl()` and `shr()`.
+  [#499](https://github.com/chfast/intx/pull/499)
 
 ### Fixed
 
