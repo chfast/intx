@@ -177,12 +177,11 @@ theorem ite_and_ite (p q : Prop) [Decidable p] [Decidable q] :
 theorem val_shl_words (w r : List Word) (hw : w.length = 8) (hr : r.length = 9) (s : Nat)
     (hs : s < 64)
     (h : ∀ i (hi : i < 9), r[i].toNat =
-      if i = 0 then w[0].toNat * 2 ^ s % 2 ^ 64
-      else if h : i < 8 then w[i].toNat * 2 ^ s % 2 ^ 64 + w[i - 1].toNat / 2 ^ (64 - s)
-      else 0 * 2 ^ s % 2 ^ 64 + w[7].toNat / 2 ^ (64 - s)) :
+      (if h : i < 8 then w[i].toNat else 0) * 2 ^ s % 2 ^ 64 +
+        (if h : 0 < i then w[i - 1].toNat else 0) / 2 ^ (64 - s)) :
     val r = val w * 2 ^ s % 2 ^ 576 := by
   let xv : Vector Word 8 := ⟨w.toArray, by simpa using hw⟩
-  have hsp := shl_spec 9 xv ⟨s, hs⟩ (by omega) (by omega)
+  have hsp := shl_spec 9 xv ⟨s, hs⟩ (by omega)
   have hx : xv.toList = w := by simp [xv]
   rw [hx] at hsp
   rw [← hsp]
@@ -190,14 +189,8 @@ theorem val_shl_words (w r : List Word) (hw : w.length = 8) (hr : r.length = 9) 
   apply List.ext_getElem (by simp [hr])
   intro i h1 h2
   apply UInt64.toNat_inj.mp
-  rw [h i (by omega), Vector.getElem_toList, shl_getElem]
-  split_ifs with h0 h3
-  · subst h0
-    simp only [xv, UInt64.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.toUInt64_eq, UInt64.toNat_ofNat']
-    rw [Nat.mod_eq_of_lt (show s < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show s < 64 by omega)]
-    rfl
-  · rw [toNat_fshl]; rfl
-  · rw [toNat_fshl]; rfl
+  rw [h i (by omega), Vector.getElem_toList, shl_getElem, toNat_fshl]
+  split_ifs <;> rfl
 /-- An `unsigned` argument less than 2^31 in a register, sign-extended by the calling
 convention: the register is its value. -/
 theorem toNat_of_signExtend {v : BitVec 64} (h : v = (v.setWidth 32).signExtend 64)

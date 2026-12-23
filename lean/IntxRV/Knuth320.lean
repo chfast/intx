@@ -25,15 +25,6 @@ set_option maxRecDepth 100000
 set_option linter.unusedTactic false
 set_option linter.unreachableTactic false
 
-/-- A word of a funnel shift right by `s` times `2^s`: the low `s` bits of the word above move to
-the top, the low `s` bits of the word lose. -/
-theorem shr_word_mul (a b s : Nat) (hs : s < 64) :
-    (a * 2 ^ (64 - s) % 2 ^ 64 + b / 2 ^ s) * 2 ^ s + b % 2 ^ s = a % 2 ^ s * 2 ^ 64 + b := by
-  have e64 : (2 : Nat) ^ 64 = 2 ^ s * 2 ^ (64 - s) := by
-    rw [← pow_add, Nat.add_sub_cancel' hs.le]
-  rw [e64, Nat.mul_mod_mul_right, Nat.add_mul, Nat.add_assoc, Nat.div_add_mod']
-  ring
-
 /-- The words of a buffer shifted right by `s` with the low bits of the word above, the top word
 shifted right alone. -/
 theorem words_shr (m mr : Mem) (up rp : BitVec 64) (s n : Nat) (hs : s < 64) (hn : 1 ≤ n)

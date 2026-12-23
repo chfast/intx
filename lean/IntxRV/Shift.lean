@@ -232,6 +232,34 @@ theorem toNat_shl_or_shr' (a b : BitVec 64) (t : Nat) (h : t < 64) :
     ((b <<< (64 - t)) ||| (a >>> t)).toNat = b.toNat * 2 ^ (64 - t) % 2 ^ 64 + a.toNat / 2 ^ t := by
   rw [BitVec.or_comm, toNat_shr_funnel a b t h, Nat.add_comm]
 
+/-- A word of a funnel shift right by `s` times `2^s`: the low `s` bits of the word above move to
+the top, the low `s` bits of the word lose. -/
+theorem shr_word_mul (a b s : Nat) (hs : s < 64) :
+    (a * 2 ^ (64 - s) % 2 ^ 64 + b / 2 ^ s) * 2 ^ s + b % 2 ^ s = a % 2 ^ s * 2 ^ 64 + b := by
+  have e64 : (2 : Nat) ^ 64 = 2 ^ s * 2 ^ (64 - s) := by
+    rw [← pow_add, Nat.add_sub_cancel' hs.le]
+  rw [e64, Nat.mul_mod_mul_right, Nat.add_mul, Nat.add_assoc, Nat.div_add_mod']
+  ring
+
+/-- The bits shifted out of the top word, as the code computes them: `subw` gives the count of the
+shift and the mask is 0 for the shift by 0. -/
+theorem shl_top_val (l S : BitVec 64) (hS : S.toNat < 64) :
+    ((if S = 0#64 then 1#64 else 0#64) + 18446744073709551615#64 &&&
+      l >>> ((64#64 - S).toNat % 64)).toNat = l.toNat / 2 ^ (64 - S.toNat) := by
+  by_cases h0 : S = 0#64
+  · subst h0
+    have := l.isLt
+    simp only [↓reduceIte, BitVec.reduceAdd, BitVec.zero_and, BitVec.toNat_ofNat, Nat.zero_mod,
+      Nat.sub_zero]
+    exact (Nat.div_eq_of_lt this).symm
+  · have h1 : 0 < S.toNat := by
+      rcases Nat.eq_zero_or_pos S.toNat with h | h
+      · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h)) h0
+      · exact h
+    rw [if_neg h0, show (0#64 : BitVec 64) + 18446744073709551615#64 = BitVec.allOnes 64 from rfl,
+      BitVec.allOnes_and, toNat_ushiftRight',
+      show (64#64 - S).toNat % 64 = 64 - S.toNat by bv_omega]
+
 /-- The words of `x / 2 ^ t`, `t < 64`, as funnel shifts: their value. -/
 theorem shr_val4 (a0 a1 a2 a3 t : Nat) (ht : t < 64) :
     (a0 / 2 ^ t + a1 * 2 ^ (64 - t) % 2 ^ 64) +

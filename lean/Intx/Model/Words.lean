@@ -12,46 +12,50 @@ namespace Intx.Model
 /-- `shl(r, x, shift)` with `r.size() == rn`: the words of `r`.
 
 ```cpp
-INTX_REQUIRE(!x.empty());
 INTX_REQUIRE(r.size() == x.size() || r.size() == x.size() + 1);
 INTX_REQUIRE(shift < 64);
 const auto n = x.size();
+uint64_t lo = 0;
+for (size_t i = 0; i != n; ++i)
+{
+    const auto hi = x[i];
+    r[i] = fshl(hi, lo, shift);
+    lo = hi;
+}
 if (r.size() > n)
-    r[n] = fshl(0, x[n - 1], shift);
-for (size_t i = n - 1; i != 0; --i)
-    r[i] = fshl(x[i], x[i - 1], shift);
-r[0] = x[0] << shift;
+    r[n] = fshl(0, lo, shift);
 ```
-
-The loop counts `k` from 0, so `i` is `n - 1 - k`. -/
+-/
 def shl {n : Nat} (rn : Nat) (x : Vector Word n) (shift : Fin 64)
-    (_hx : 0 < n := by omega) (_hr : rn = n ∨ rn = n + 1 := by omega) : Vector Word rn := Id.run do
+    (_hr : rn = n ∨ rn = n + 1 := by omega) : Vector Word rn := Id.run do
   let mut r := Vector.replicate rn 0
+  let mut lo : Word := 0
+  for _h : i in 0...<n do
+    let hi := x[i]
+    r := r.set i (fshl hi lo shift)
+    lo := hi
   if _h : rn > n then
-    r := r.set n (fshl 0 x[n - 1] shift)
-  for _h : k in 0...<(n - 1) do
-    let i := n - 1 - k
-    r := r.set i (fshl x[i] x[i - 1] shift)
-  r := r.set 0 (x[0] <<< shift.val.toUInt64)
+    r := r.set n (fshl 0 lo shift)
   return r
 
 /-- `shr(r, x, shift)`: the words of `r`.
 
 ```cpp
-INTX_REQUIRE(!x.empty());
 INTX_REQUIRE(r.size() == x.size());
 INTX_REQUIRE(shift < 64);
-for (size_t i = 1; i < x.size(); ++i)
+const auto n = x.size();
+for (size_t i = 1; i < n; ++i)
     r[i - 1] = fshr(x[i], x[i - 1], shift);
-r[x.size() - 1] = x[x.size() - 1] >> shift;
+if (n != 0)
+    r[n - 1] = x[n - 1] >> shift;
 ```
 -/
-def shr {n : Nat} (x : Vector Word n) (shift : Fin 64) (_hx : 0 < n := by omega) :
-    Vector Word n := Id.run do
+def shr {n : Nat} (x : Vector Word n) (shift : Fin 64) : Vector Word n := Id.run do
   let mut r := Vector.replicate n 0
   for _h : i in 1...<n do
     r := r.set (i - 1) (fshr x[i] x[i - 1] shift)
-  r := r.set (n - 1) (x[n - 1] >>> shift.val.toUInt64)
+  if _h : n ≠ 0 then
+    r := r.set (n - 1) (x[n - 1] >>> shift.val.toUInt64)
   return r
 
 /-- `add(x, y)`: `x[] += y[]`, the words of `x` and the carry.

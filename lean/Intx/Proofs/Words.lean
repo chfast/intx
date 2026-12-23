@@ -144,72 +144,69 @@ theorem shr_word (X i s : Nat) (hs : s < 64) :
   · omega
   · intro h3 h4; omega
 
-theorem shl_getElem {n : Nat} (rn : Nat) (x : Vector Word n) (s : Fin 64) (hx : 0 < n)
+theorem shl_getElem {n : Nat} (rn : Nat) (x : Vector Word n) (s : Fin 64)
     (hr : rn = n ∨ rn = n + 1) (t : Nat) (ht : t < rn) :
-    (shl rn x s hx hr)[t] =
-      if t = 0 then x[0] <<< s.val.toUInt64
-      else if h : t < n then fshl x[t] x[t - 1] s else fshl 0 x[n - 1] s := by
+    (shl rn x s hr)[t] =
+      fshl (if h : t < n then x[t] else 0) (if h : 0 < t then x[t - 1] else 0) s := by
   revert t
   unfold shl
   dsimp only
-  split <;> rename_i hrn
-  all_goals
-    refine forIn'_rco0_id (P := fun (v : Vector Word rn) => ∀ t (ht : t < rn), v[t] =
-        if t = 0 then x[0] <<< s.val.toUInt64
-        else if h : t < n then fshl x[t] x[t - 1] s else fshl 0 x[n - 1] s)
-      (fun j (r : Vector Word rn) =>
-        (∀ t (ht : t < rn), n - 1 - j ≤ t - 1 → t ≠ 0 → (h : t < n) → r[t] = fshl x[t] x[t - 1] s) ∧
-        (∀ t (ht : t < rn), n ≤ t → r[t] = fshl 0 x[n - 1] s))
-      ⟨fun t ht h1 h2 h3 => by omega, fun t ht h1 => ?_⟩ ?_ ?_
-    rotate_left
-    · intro j r hj hm ⟨hI, hJ⟩
-      refine ⟨_, rfl, fun t ht h1 h2 h3 => ?_, fun t ht h1 => ?_⟩
-      · rw [Vector.getElem_set]
-        split_ifs with he
-        · subst he; rfl
-        · exact hI t ht (by omega) h2 h3
-      · rw [Vector.getElem_set, if_neg (by omega)]
-        exact hJ t ht h1
-    · intro r ⟨hI, hJ⟩ t ht
-      show (r.set 0 (x[0] <<< s.val.toUInt64) (by omega))[t] = _
+  refine forIn'_rco0_id (P := fun (v : Vector Word rn) => ∀ t (ht : t < rn), v[t] =
+      fshl (if h : t < n then x[t] else 0) (if h : 0 < t then x[t - 1] else 0) s)
+    (fun j (b : Vector Word rn × Word) =>
+      (∀ t (ht : t < rn), t < j → (h : t < n) →
+        b.1[t] = fshl x[t] (if h : 0 < t then x[t - 1] else 0) s) ∧
+      (∀ hj : j ≤ n, b.2 = if h : 0 < j then x[j - 1] else 0))
+    ⟨fun t ht h1 => by omega, fun _ => by simp⟩ ?_ ?_
+  · intro j b hj hm ⟨hI, hL⟩
+    refine ⟨_, rfl, fun t ht h1 h2 => ?_, fun _ => by simp⟩
+    dsimp only
+    rw [Vector.getElem_set]
+    by_cases he : j = t
+    · subst he
+      rw [if_pos rfl, hL (by omega)]
+    · rw [if_neg he]
+      exact hI t ht (by omega) h2
+  · intro b ⟨hI, hL⟩ t ht
+    have hL := hL (Nat.le_refl n)
+    split <;> rename_i hrn
+    · show (b.1.set n (fshl 0 b.2 s) (by omega))[t] = _
       rw [Vector.getElem_set]
-      by_cases h0 : t = 0
-      · subst h0; simp
-      · rw [if_neg (Ne.symm h0), if_neg h0]
-        split_ifs with h1
-        · exact hI t ht (by omega) h0 h1
-        · exact hJ t ht (by omega)
-  · rw [Vector.getElem_set, if_pos (by omega)]
-  · omega
+      by_cases h1 : n = t
+      · subst h1
+        rw [if_pos rfl, hL, dif_neg (Nat.lt_irrefl n)]
+      · have h2 : t < n := by omega
+        rw [if_neg h1, dif_pos h2]
+        exact hI t ht h2 h2
+    · have h2 : t < n := by omega
+      show b.1[t] = _
+      rw [dif_pos h2]
+      exact hI t ht h2 h2
 
-theorem shl_spec {n : Nat} (rn : Nat) (x : Vector Word n) (s : Fin 64) (hx : 0 < n)
+theorem shl_spec {n : Nat} (rn : Nat) (x : Vector Word n) (s : Fin 64)
     (hr : rn = n ∨ rn = n + 1) :
-    val (shl rn x s hx hr).toList = val x.toList * 2 ^ s.val % 2 ^ (64 * rn) := by
+    val (shl rn x s hr).toList = val x.toList * 2 ^ s.val % 2 ^ (64 * rn) := by
   apply val_toList_eq_of_getElem
   intro t ht
   have hs := s.isLt
-  rw [shl_getElem]
-  split_ifs with h0 h1
-  · subst h0
-    rw [UInt64.toNat_shiftLeft, getElem_toNat' x 0 hx]
-    simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.shiftLeft_eq, Nat.mul_zero, pow_zero,
-      Nat.div_one]
-    rw [Nat.mod_eq_of_lt (show s.val < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show s.val < 64 by omega),
-      Nat.mod_mul_mod]
-  · rw [toNat_fshl, shl_word _ _ _ hs (by omega), getElem_toNat' x t h1,
-      getElem_toNat' x (t - 1) (by omega)]
-  · have ht' : t = n := by omega
-    subst ht'
-    have h0' : val x.toList / 2 ^ (64 * t) = 0 := Nat.div_eq_of_lt (val_toList_lt x)
-    rw [toNat_fshl, shl_word _ _ _ hs (by omega), getElem_toNat' x (t - 1) (by omega), h0']
-    simp
+  have hX := val_toList_lt x
+  have hw : (if h : t < n then x[t] else 0).toNat = val x.toList / 2 ^ (64 * t) % 2 ^ 64 := by
+    split_ifs with h
+    · exact getElem_toNat' x t h
+    · rw [Nat.div_eq_of_lt (lt_of_lt_of_le hX (Nat.pow_le_pow_right (by omega) (by omega)))]
+      rfl
+  rw [shl_getElem, toNat_fshl, hw]
+  split_ifs with h0
+  · rw [shl_word _ _ _ hs h0, getElem_toNat' x (t - 1) (by omega)]
+  · obtain rfl : t = 0 := by omega
+    simp [Nat.mod_mul_mod]
 
-theorem shr_getElem {n : Nat} (x : Vector Word n) (s : Fin 64) (hx : 0 < n) (t : Nat)
-    (ht : t < n) :
-    (shr x s hx)[t] = if h : t + 1 < n then fshr x[t + 1] x[t] s else x[n - 1] >>> s.val.toUInt64 := by
+theorem shr_getElem {n : Nat} (x : Vector Word n) (s : Fin 64) (t : Nat) (ht : t < n) :
+    (shr x s)[t] = if h : t + 1 < n then fshr x[t + 1] x[t] s else x[n - 1] >>> s.val.toUInt64 := by
+  have hn : n ≠ 0 := by omega
   revert t
   unfold shr
-  dsimp only
+  simp only [dif_pos hn]
   refine forIn'_rco_id (P := fun (v : Vector Word n) => ∀ t (ht : t < n), v[t] =
       if h : t + 1 < n then fshr x[t + 1] x[t] s else x[n - 1] >>> s.val.toUInt64)
     (fun j (r : Vector Word n) => ∀ t (ht : t < n), t < j → (h : t + 1 < n) →
@@ -232,12 +229,12 @@ theorem shr_getElem {n : Nat} (x : Vector Word n) (s : Fin 64) (hx : 0 < n) (t :
     · exact hI t ht (by omega) h2
     · omega
 
-theorem shr_spec {n : Nat} (x : Vector Word n) (s : Fin 64) (hx : 0 < n) :
-    val (shr x s hx).toList = val x.toList / 2 ^ s.val := by
+theorem shr_spec {n : Nat} (x : Vector Word n) (s : Fin 64) :
+    val (shr x s).toList = val x.toList / 2 ^ s.val := by
   have hX := val_toList_lt x
   have hd : val x.toList / 2 ^ s.val < 2 ^ (64 * n) :=
     lt_of_le_of_lt (Nat.div_le_self _ _) hX
-  rw [val_toList_eq_of_getElem (shr x s hx) (val x.toList / 2 ^ s.val), Nat.mod_eq_of_lt hd]
+  rw [val_toList_eq_of_getElem (shr x s) (val x.toList / 2 ^ s.val), Nat.mod_eq_of_lt hd]
   intro t ht
   have hs := s.isLt
   rw [shr_getElem, shr_word _ _ _ hs]
