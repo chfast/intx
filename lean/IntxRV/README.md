@@ -138,6 +138,8 @@ from `intx.hpp`, if the file is missing, or if this table does not link it. The 
 | `operator&` of `uint256` | [`and_256`](Api/and_256.lean) |
 | `operator^` of `uint256` | [`xor_256`](Api/xor_256.lean) |
 | `operator~` of `uint256` | [`not_256`](Api/not_256.lean) |
+| `shl()` of any number of words | [`shl`](Api/shl.lean) |
+| `shr()` of any number of words | [`shr`](Api/shr.lean) |
 | `shl<9, 8>()` | [`shl_9_8`](Api/shl_9_8.lean) |
 | `operator<<` of `uint256` by `uint64_t` | [`shl_256`](Api/shl_256.lean) |
 | `operator>>` of `uint256` by `uint64_t` | [`shr_256`](Api/shr_256.lean) |
@@ -250,7 +252,8 @@ run. The specification then follows from the definitions by `rv_arith`
 ([`Arith.lean`](Arith.lean)): the carries and the words of the products as exact linear facts,
 the sums that cannot overflow by `omega` from the facts they depend on, and the result by
 `linarith`. `shl<9, 8>()`, the shift of a 512-bit number, is proved this way, through the model
-`Intx.Model.shl` and its proof; `operator<<` and `operator>>` of `uint256` with the lemmas of
+`Intx.Model.shl` and its proof; `shl()` and `shr()` of any number of words by the invariants of
+their loops ([`Loop.lean`](Loop.lean)); `operator<<` and `operator>>` of `uint256` with the lemmas of
 [`Shift.lean`](Shift.lean) on the funnel shifts of the words. `udivrem_3by2()` is proved through
 `div3by2BV` ([`Div3by2.lean`](Div3by2.lean)), the operations of its code on the words, whose
 quotient and remainder follow from Möller and Granlund, Theorem 3 (`Intx.div3by2_bounds` in

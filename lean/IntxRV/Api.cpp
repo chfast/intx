@@ -93,6 +93,9 @@ using Cmp = bool (*)(const uint256&, const uint256&) noexcept;
 [[gnu::used]] constexpr auto* udivrem_top2_3 = &intx::internal::udivrem_top2<3, false, 256, 256>;
 // The division: calls to the divisions by 1 and 2 words and of the top words.
 [[gnu::used]] constexpr auto* udivrem_256 = &intx::udivrem<256, 256>;
+// The shifts of any number of words.
+[[gnu::used]] constexpr auto* shl = &intx::shl<std::dynamic_extent, std::dynamic_extent>;
+[[gnu::used]] constexpr auto* shr = &intx::shr;
 [[gnu::used]] constexpr auto* shl_9_8 = &intx::shl<9, 8>;
 [[gnu::used]] constexpr Binop add_256 = [](const uint256& x, const uint256& y) noexcept {
     return x + y;
@@ -261,4 +264,6 @@ using Submul = uint64_t (*)(uint64_t[], std::span<const uint64_t>, uint64_t) noe
 // and their code is in the image (IntxRV/Gen/Code/), without the checks.
 namespace intx::wip
 {
+[[gnu::used]] constexpr auto* udivrem_knuth_512_3 = &intx::internal::udivrem_knuth<512, 256, 3>;
+[[gnu::used]] constexpr auto* udivrem_knuth_512_4 = &intx::internal::udivrem_knuth<512, 256, 4>;
 }  // namespace intx::wip
