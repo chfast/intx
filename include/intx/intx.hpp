@@ -677,7 +677,7 @@ namespace internal
 
 /// Left-shifts a little-endian word array x by shift bits and stores the result in r.
 /// The r must have the same size as x, or one word more to also receive the bits shifted out.
-/// The r may alias x. The x may be empty. The shift must be less than 64.
+/// The r may alias x. The shift must be less than 64.
 /// @pre shift < 64
 /// @post r = x * 2^shift % 2^(64 * r.size())
 template <size_t RN, size_t XN>
@@ -685,13 +685,15 @@ constexpr void shl(
     std::span<uint64_t, RN> r, std::span<const uint64_t, XN> x, unsigned shift) noexcept
 {
     if constexpr (RN != std::dynamic_extent && XN != std::dynamic_extent)
-        static_assert(RN == XN || RN == XN + 1);
+        static_assert(XN != 0 && (RN == XN || RN == XN + 1));
+    INTX_REQUIRE(!x.empty());
     INTX_REQUIRE(r.size() == x.size() || r.size() == x.size() + 1);
     INTX_REQUIRE(shift < 64);
     // This order favors users consuming the low words of r first, e.g. a multiplication.
     const auto n = x.size();
-    uint64_t lo = 0;
-    for (size_t i = 0; i != n; ++i)
+    auto lo = x[0];
+    r[0] = lo << shift;
+    for (size_t i = 1; i != n; ++i)
     {
         const auto hi = x[i];
         r[i] = fshl(hi, lo, shift);
