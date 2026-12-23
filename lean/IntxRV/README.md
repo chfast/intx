@@ -12,8 +12,8 @@ models (`Intx.Proofs`) then give the specification of the machine code.
    [`Api.cpp`](Api.cpp) lists the instances to verify: in `intx::api` the functions whose machine
    code is proved (a lambda that calls the function, or the address of a function template
    instance; a lambda with `[[gnu::flatten]]` has the code of a function that clang does not
-   inline otherwise, as the shifts), in `intx::model` those whose model is proved (none at
-   present). A `[[gnu::used]]` pointer to a function makes the compiler emit its out-of-line
+   inline otherwise, as the shifts), in `intx::part` those proved as a part of their one caller,
+   in `intx::model` those whose model is proved (none at present). A `[[gnu::used]]` pointer to a function makes the compiler emit its out-of-line
    copy.
 2. [`../scripts/rv_build.sh`](../scripts/rv_build.sh) compiles `Api.cpp` for RV64 (clang 21,
    `-O2 -march=rv64im`) and runs [`../scripts/rv_gen.py`](../scripts/rv_gen.py), which writes
@@ -379,8 +379,15 @@ this, an image that no other image holds has its function first and then the fun
 calls, depth first, and the image of a function that another image holds has the order of that
 image: the image of `internal::udivrem_knuth_normalized<4>()` is `submul()` and then the function,
 as in the image of `udivrem<512, 256>()`, where `submul()` follows the 3-word instance, which calls
-it too. `Reach.call_sub_at` calls a function that does not start its image. The instances of
-`intx::wip` in `Api.cpp` get their specifications without the checks of their proofs, until they
+it too. `Reach.call_sub_at` calls a function that does not start its image.
+
+A function that calls others and has one caller can be proved as a part of the caller: the instances
+of `intx::part` in `Api.cpp` get no specification and no image. Their code follows the code of the
+caller in its image, and the functions that the parts call come after them, `memset()` last, so that
+the images of the callees stay in one piece. The run of the caller goes through the call and the
+return.
+
+The instances of `intx::wip` in `Api.cpp` get their specifications without the checks of their proofs, until they
 are proved.
 
 `bit_test()` and `count_significant_words()` are proved directly, with lemmas on the bits of

@@ -443,7 +443,9 @@ def main():
     funcs = {var: function_code(data, sections, symbols, relocs, fn)
              for var, fn in targets.items() if not relocs.get(fn["shndx"])}
     funcs = dict(sorted(funcs.items()))
-    in_image = sorted(var for var in targets if var not in funcs)
+    # The functions of intx::part: proved in the image of the one function that calls them.
+    parts = {var for var in targets if ptrs[var]["name"].startswith("_ZN4intx4part")}
+    in_image = sorted(var for var in targets if var not in funcs and var not in parts)
     # The functions whose relocations are only the addresses of their data: their instructions
     # with the immediates of the addresses as parameters, for their proofs in any image.
     rel_funcs = {var: rc for var in in_image
@@ -457,14 +459,28 @@ def main():
                           if r["type"] == R_RISCV_CALL_PLT}, key=sec_name)
                for f, s in fsyms.items()}
 
+    part_names = {targets[var]["name"] for var in parts}
+    for var in sorted(parts):
+        callers = [f for f in callees if targets[var]["name"] in callees[f]]
+        if var in funcs or len(callers) != 1:
+            sys.exit(f"{var}: a function of intx::part must have calls and one caller")
+
     def dfs(root):
         order = []
 
         def visit(f):
             if f not in order:
                 order.append(f)
+                # The parts of f directly after it and the functions without calls that they call
+                # last, not between a function and its callee that the parts share.
+                ps = [c for c in callees[f] if c in part_names]
+                order.extend(ps)
                 for c in callees[f]:
-                    visit(c)
+                    for d in [d for d in callees[c] if callees[d]] if c in ps else [c]:
+                        visit(d)
+                for c in ps:
+                    for d in callees[c]:
+                        visit(d)
         visit(root)
         return order
 
@@ -532,7 +548,8 @@ def main():
     # the immediates of the addresses of the data as parameters (`Gen.q_progAt`), so that their
     # proofs hold in the images of the functions that call them. An instance with calls in it is
     # its own instructions with the immediates of its data as parameters (`Gen.q_progOwn`).
-    by_name = {targets[v]["name"]: v for v in in_image if v not in rel_funcs}
+    # A function of intx::part is only the latter.
+    by_name = {targets[v]["name"]: v for v in [*in_image, *sorted(parts)] if v not in rel_funcs}
     own_pairs = {v: data_pairs(sections, relocs, targets[v]) for v in by_name.values()}
 
     def segments(im):
@@ -574,7 +591,8 @@ def main():
     for var in in_image:
         for f in images[var]["addr"]:
             q = by_name.get(f)
-            if q is not None and q != var and (q not in linked or holds(images[var], q) is None):
+            if q is not None and q != var and q not in parts and (
+                    q not in linked or holds(images[var], q) is None):
                 sys.exit(f"{var}: its image does not hold the image of {q}")
 
     words = sorted({w for code in funcs.values() for w in code} |
@@ -617,11 +635,13 @@ def main():
     for var, (code, pairs) in rel_funcs.items():
         code_mod(var)[0].extend(prog_at_lines(var, code, pairs))
     linked = dict(sorted(linked.items(), key=lambda kv: (len(images[kv[0]]["img"]), kv[0])))
-    for var in linked:
-        e = images[var]["addr"][targets[var]["name"]]
+    # The parts from the smallest image that holds them: the images that hold it have the same code.
+    for var in [*linked, *sorted(parts)]:
+        im = next(images[q] for q in ([var] if var in linked else linked)
+                  if targets[var]["name"] in images[q]["addr"])
+        e = im["addr"][targets[var]["name"]]
         code_mod(var)[0].extend(own_lines(
-            var, images[var]["img"][e["value"] // 4:(e["value"] + e["size"]) // 4],
-            own_pairs[var]))
+            var, im["img"][e["value"] // 4:(e["value"] + e["size"]) // 4], own_pairs[var]))
     for var, segs in linked.items():
         blocks = []
         for q in linked:

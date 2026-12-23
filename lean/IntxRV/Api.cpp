@@ -260,10 +260,16 @@ using Submul = uint64_t (*)(uint64_t[], std::span<const uint64_t>, uint64_t) noe
     +[](const uint256& x) noexcept { return be::trunc<Address>(x); };
 }  // namespace intx::api
 
+// The functions that one other function calls, proved as a part of it: their instructions are in its
+// image, without a specification and an image of their own.
+namespace intx::part
+{
+[[gnu::used]] constexpr auto* udivrem_knuth_512_3 = &intx::internal::udivrem_knuth<512, 256, 3>;
+[[gnu::used]] constexpr auto* udivrem_knuth_512_4 = &intx::internal::udivrem_knuth<512, 256, 4>;
+}  // namespace intx::part
+
 // The instances whose RV64 machine code is not proved yet: their specifications are generated
 // and their code is in the image (IntxRV/Gen/Code/), without the checks.
 namespace intx::wip
 {
-[[gnu::used]] constexpr auto* udivrem_knuth_512_3 = &intx::internal::udivrem_knuth<512, 256, 3>;
-[[gnu::used]] constexpr auto* udivrem_knuth_512_4 = &intx::internal::udivrem_knuth<512, 256, 4>;
 }  // namespace intx::wip
