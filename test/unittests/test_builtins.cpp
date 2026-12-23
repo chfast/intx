@@ -84,6 +84,12 @@ TEST(builtins, shl)
         rd = 0;
         shl(std::span<uint64_t>{as_words(rd)}.first(4), xd, s);
         EXPECT_EQ(rd, intx::uint<320>{x << s}) << s;
+
+        // Empty x.
+        shl(std::span<uint64_t>{}, std::span<const uint64_t>{}, s);
+        uint64_t top = 1;
+        shl(std::span{&top, 1}, std::span<const uint64_t>{}, s);
+        EXPECT_EQ(top, 0u) << s;
     }
 
     static_assert([] {
