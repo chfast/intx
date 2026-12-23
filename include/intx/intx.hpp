@@ -678,7 +678,7 @@ namespace internal
 /// Left-shifts a little-endian word array x by shift bits and stores the result in r.
 /// The r must have the same size as x, or one word more to also receive the bits shifted out.
 /// The r may be the same array as x, but must not overlap it otherwise.
-/// The shift must be less than 64.
+/// The x may be empty. The shift must be less than 64.
 /// @pre shift < 64
 /// @post r = x * 2^shift % 2^(64 * r.size())
 template <size_t RN, size_t XN>
@@ -686,15 +686,13 @@ constexpr void shl(
     std::span<uint64_t, RN> r, std::span<const uint64_t, XN> x, unsigned shift) noexcept
 {
     if constexpr (RN != std::dynamic_extent && XN != std::dynamic_extent)
-        static_assert(XN != 0 && (RN == XN || RN == XN + 1));
-    INTX_REQUIRE(!x.empty());
+        static_assert(RN == XN || RN == XN + 1);
     INTX_REQUIRE(r.size() == x.size() || r.size() == x.size() + 1);
     INTX_REQUIRE(shift < 64);
     // This order favors users consuming the low words of r first, e.g. a multiplication.
     const auto n = x.size();
-    auto lo = x[0];
-    r[0] = lo << shift;
-    for (size_t i = 1; i != n; ++i)
+    uint64_t lo = 0;
+    for (size_t i = 0; i != n; ++i)
     {
         const auto hi = x[i];
         r[i] = fshl(hi, lo, shift);
@@ -707,15 +705,16 @@ constexpr void shl(
 /// Right-shifts a little-endian word array x by shift bits and stores the result in r
 /// of the same size. The bits shifted out of x are lost.
 /// The r may be the same array as x, but must not overlap it otherwise.
-/// The shift must be less than 64.
+/// The x may be empty. The shift must be less than 64.
 constexpr void shr(std::span<uint64_t> r, std::span<const uint64_t> x, unsigned shift) noexcept
 {
-    INTX_REQUIRE(!x.empty());
     INTX_REQUIRE(r.size() == x.size());
     INTX_REQUIRE(shift < 64);
-    for (size_t i = 1; i < x.size(); ++i)
+    const auto n = x.size();
+    for (size_t i = 1; i < n; ++i)
         r[i - 1] = fshr(x[i], x[i - 1], shift);
-    r[x.size() - 1] = x[x.size() - 1] >> shift;
+    if (n != 0)
+        r[n - 1] = x[n - 1] >> shift;
 }
 
 constexpr unsigned clz(uint128 x) noexcept
