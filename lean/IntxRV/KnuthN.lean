@@ -1,4 +1,4 @@
-import IntxRV.Div512
+import IntxRV.DivNorm
 import IntxRV.Api.submul
 import IntxRV.Gen.Api.udivrem_knuth_normalized
 /-!
