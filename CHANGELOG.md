@@ -5,6 +5,27 @@ Documentation of all notable changes to the **intx** project.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+## [0.16.1] — unreleased
+
+### Changed
+
+- Document the specifications of the functions whose RV64 machine code is formally verified in
+  Lean.
+  [#495](https://github.com/chfast/intx/pull/495)
+- Go from the lowest word up in the span `shl()`, which makes a following multiplication faster on
+  Apple M4. The result of `shl()` and `shr()` may be the same array as the input, but must not
+  overlap it otherwise: the `shl()` into words above the input no longer works.
+  [#498](https://github.com/chfast/intx/pull/498)
+- Allow empty input in the span `shl()` and `shr()`.
+  [#499](https://github.com/chfast/intx/pull/499)
+
+### Fixed
+
+- With GCC 12 and 13, compute the 64-bit `addc()` and `subc()` with the portable code instead of
+  the x86 carry builtins, which keep the carry chains in memory and made long carry chains up to
+  6 times slower.
+  [#496](https://github.com/chfast/intx/pull/496)
+
 ## [0.16.0] — 2026-11-23
 
 ### Added
@@ -420,6 +441,7 @@ and this project adheres to [Semantic Versioning].
   [#99](https://github.com/chfast/intx/pull/99)
 
 
+[0.16.1]: https://github.com/chfast/intx/compare/v0.16.0..main
 [0.16.0]: https://github.com/chfast/intx/releases/v0.16.0
 [0.15.0]: https://github.com/chfast/intx/releases/v0.15.0
 [0.14.0]: https://github.com/chfast/intx/releases/v0.14.0
