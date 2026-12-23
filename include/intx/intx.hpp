@@ -679,8 +679,10 @@ namespace internal
 /// The r must have the same size as x, or one word more to also receive the bits shifted out.
 /// The r may be the same array as x, but must not overlap it otherwise.
 /// The x may be empty. The shift must be less than 64.
+/// @pre r.size() = x.size() ∨ r.size() = x.size() + 1
 /// @pre shift < 64
 /// @post r = x * 2^shift % 2^(64 * r.size())
+/// @note FV: not proved for r that overlaps x.
 template <size_t RN, size_t XN>
 constexpr void shl(
     std::span<uint64_t, RN> r, std::span<const uint64_t, XN> x, unsigned shift) noexcept
@@ -706,6 +708,10 @@ constexpr void shl(
 /// of the same size. The bits shifted out of x are lost.
 /// The r may be the same array as x, but must not overlap it otherwise.
 /// The x may be empty. The shift must be less than 64.
+/// @pre r.size() = x.size()
+/// @pre shift < 64
+/// @post r = x / 2^shift
+/// @note FV: not proved for r that overlaps x.
 constexpr void shr(std::span<uint64_t> r, std::span<const uint64_t> x, unsigned shift) noexcept
 {
     INTX_REQUIRE(r.size() == x.size());
